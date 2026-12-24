@@ -9,6 +9,7 @@ import com.studyflow.bot.BotController;
 import com.studyflow.bot.BotWebhookController;
 import com.studyflow.tasks.ScheduledTaskController;
 import com.studyflow.notes.NotesController;
+import com.studyflow.recording.controller.RecordingController;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {AuthController.class, UserProfileController.class, ChatController.class, ModelController.class, ProviderController.class, BotController.class, BotWebhookController.class, ScheduledTaskController.class, NotesController.class})
+@RestControllerAdvice(assignableTypes = {AuthController.class, UserProfileController.class, ChatController.class, ModelController.class, ProviderController.class, BotController.class, BotWebhookController.class, ScheduledTaskController.class, NotesController.class, RecordingController.class})
 public class ApiExceptionHandler {
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<?> api(ApiException e) { return error(e.status(), e.code(), e.getMessage()); }

@@ -10,7 +10,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/bots")
-@CrossOrigin(origins="${studyflow.frontend-url}")
+@CrossOrigin(originPatterns = {"http://localhost:[*]", "http://127.0.0.1:[*]", "https://*.xmyy.ccwu.cc"})
 public class BotController {
   private final CurrentUser current; private final BotService bots;
   public BotController(CurrentUser current,BotService bots){this.current=current;this.bots=bots;}

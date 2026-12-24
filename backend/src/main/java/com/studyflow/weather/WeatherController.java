@@ -12,7 +12,7 @@ import java.util.Map;
 /** Reserved integration point. Never presents demo weather as live observations. */
 @RestController
 @RequestMapping("/api/weather")
-@CrossOrigin(origins = "${studyflow.frontend-url}")
+@CrossOrigin(originPatterns = {"http://localhost:[*]", "http://127.0.0.1:[*]", "https://*.xmyy.ccwu.cc"})
 public class WeatherController {
   @GetMapping("/current")
   public ResponseEntity<Map<String, Object>> current() {

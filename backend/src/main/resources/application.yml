@@ -36,6 +36,14 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      # 新模块主键默认雪花 ID，与现有业务表自增主键互不影响
+      id-type: assign_id
 studyflow:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   profile:
@@ -47,3 +55,12 @@ studyflow:
     # Comma-separated host or host:port entries for intentionally local OneBot services.
     allowed-endpoints: ${BOT_ALLOWED_ENDPOINTS:}
   avatar-directory: ${AVATAR_DIRECTORY:./data/avatars}
+  recording:
+    storage-directory: ${RECORDING_STORAGE_DIRECTORY:./data/recordings}
+    max-file-size-mb: ${RECORDING_MAX_FILE_SIZE_MB:100}
+    # OpenAI 兼容的转写端点（默认接局域网 faster-whisper）。留空则录音模块转写显示为未接入。
+    asr:
+      base-url: ${ASR_BASE_URL:}
+      model: ${ASR_MODEL:large-v3}
+      api-key: ${ASR_API_KEY:}
+      timeout-seconds: ${ASR_TIMEOUT_SECONDS:900}

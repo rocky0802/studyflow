@@ -11,7 +11,7 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/tasks")
-@CrossOrigin(origins="${studyflow.frontend-url}")
+@CrossOrigin(originPatterns = {"http://localhost:[*]", "http://127.0.0.1:[*]", "https://*.xmyy.ccwu.cc"})
 public class ScheduledTaskController {
   private final CurrentUser current; private final ScheduledTaskService service;
   public ScheduledTaskController(CurrentUser current,ScheduledTaskService service){this.current=current;this.service=service;}

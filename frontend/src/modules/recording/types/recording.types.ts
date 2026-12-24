@@ -23,6 +23,10 @@ export interface RecordingRecord {
   bookmarks: RecordingBookmark[];
   transcriptionStatus: 'unavailable' | 'waiting' | 'processing' | 'completed' | 'failed';
   summaryStatus: 'unavailable' | 'waiting' | 'completed' | 'failed';
+  language?: string;
+  transcriptText?: string | null;
+  summaryText?: string | null;
+  lastError?: string | null;
 }
 
 export interface RecordingDraft {

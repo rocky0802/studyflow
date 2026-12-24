@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/ai/providers")
-@CrossOrigin(origins="${studyflow.frontend-url}")
+@CrossOrigin(originPatterns = {"http://localhost:[*]", "http://127.0.0.1:[*]", "https://*.xmyy.ccwu.cc"})
 public class ProviderController {
   private final ModelService service;private final CurrentUser users;
   public ProviderController(ModelService service,CurrentUser users) { this.service=service;this.users=users; }

@@ -11,7 +11,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/chat")
-@CrossOrigin(origins="${studyflow.frontend-url}")
+@CrossOrigin(originPatterns = {"http://localhost:[*]", "http://127.0.0.1:[*]", "https://*.xmyy.ccwu.cc"})
 public class ChatController {
   private final ChatService service;private final CurrentUser users;
   public ChatController(ChatService service,CurrentUser users) { this.service=service;this.users=users; }

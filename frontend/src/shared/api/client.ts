@@ -9,11 +9,12 @@ export class ApiError extends Error {
 /** Shared JSON transport. Paths are relative to VITE_API_BASE_URL (already includes /api). */
 export async function apiRequest<T>(path: string, options: RequestInit = {}, token = localStorage.getItem(storageKeys.accessToken)): Promise<T> {
   let response: Response;
+  const isBinaryBody = typeof Blob !== 'undefined' && options.body instanceof Blob;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       ...options,
       signal: options.signal ?? AbortSignal.timeout(15000),
-      headers: { Accept: 'application/json', ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers }
+      headers: { Accept: 'application/json', ...(options.body && !(options.body instanceof FormData) && !isBinaryBody ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers }
     });
   } catch {
     throw new Error('无法连接后端服务或请求超时，请稍后重试。');

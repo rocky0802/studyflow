@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import type { RecordingBookmark, RecordingDraft, RecordingRecord, RecordingStatistics, RecordingStatus } from '../types/recording.types';
 import { assembleChunks, deleteAudio, deleteChunks, readAudio, saveAudio, saveChunk } from '../services/audio-storage.service';
+import { recordingApi } from '../api/recording.api';
 
 function recordsKey() { return `studyflow.recordings.v1:${sessionStorage.getItem('studyflow.user.id') || 'local'}`; }
 const initialDraft: RecordingDraft = { title: '', course: '', scene: '课堂学习', language: '中文', realtimeTranscription: false, autoTranscription: true, autoSummary: true };
@@ -97,17 +98,63 @@ export const useRecordingStore = defineStore('studyflow-recording', () => {
   }
   async function finishSave(record: RecordingRecord) {
     status.value = 'saving'; record.durationMs = Math.max(0, Math.round(elapsedMs.value)); persist();
-    try { await chunkWriteQueue; const blob = await assembleChunks(record.id, record.mimeType); await saveAudio(record.id, blob); await deleteChunks(record.id); record.sizeBytes = blob.size; activeAudioUrl.value = URL.createObjectURL(blob); record.audioUrl = activeAudioUrl.value; record.transcriptionStatus = 'unavailable'; persist(); status.value = 'completed'; }
+    try { await chunkWriteQueue; const blob = await assembleChunks(record.id, record.mimeType); await saveAudio(record.id, blob); await deleteChunks(record.id); record.sizeBytes = blob.size; activeAudioUrl.value = URL.createObjectURL(blob); record.audioUrl = activeAudioUrl.value; record.transcriptionStatus = 'unavailable'; persist(); status.value = 'completed'; void publish(record); }
     catch { status.value = 'error'; errorMessage.value = '录音已结束，但本地保存失败。请保持页面打开并重试保存。'; }
     finally { releaseInput(); mediaRecorder = null; }
   }
   function pause() { if (!mediaRecorder || status.value !== 'recording') return; mediaRecorder.pause(); accumulatedMs += performance.now() - startedAt; pausedAt = performance.now(); elapsedMs.value = accumulatedMs; status.value = 'paused'; resetMeter(); }
   function resume() { if (!mediaRecorder || status.value !== 'paused') return; mediaRecorder.resume(); startedAt = performance.now(); status.value = 'recording'; requestAnimationFrame(refreshElapsed); requestAnimationFrame(tickMeter); }
   async function stop() { if (status.value === 'requesting') { cancelPendingStart = true; return; } const recorder = mediaRecorder; if (!recorder || (status.value !== 'recording' && status.value !== 'paused')) return; if (status.value === 'recording') accumulatedMs += performance.now() - startedAt; elapsedMs.value = accumulatedMs; finishPromise = new Promise(resolve => { const onStop = recorder.onstop; recorder.onstop = async event => { if (typeof onStop === 'function') await onStop.call(recorder, event); resolve(); }; }); recorder.stop(); await finishPromise; finishPromise = null; }
-  function addBookmark(title = '课堂重点', type = '课堂重点', remark = '') { const record = activeRecord.value; if (!record) return; const bookmark: RecordingBookmark = { id: crypto.randomUUID(), timestampMs: Math.round(elapsedMs.value), title, type, remark, createdAt: new Date().toISOString() }; record.bookmarks.push(bookmark); persist(); }
-  async function loadAudio(id: string) { const blob = await readAudio(id); if (!blob) return ''; if (activeAudioUrl.value) URL.revokeObjectURL(activeAudioUrl.value); activeAudioUrl.value = URL.createObjectURL(blob); return activeAudioUrl.value; }
-  async function remove(id: string) { await deleteAudio(id).catch(() => undefined); records.value = records.value.filter(record => record.id !== id); if (activeRecordId.value === id) { activeRecordId.value = null; if (activeAudioUrl.value) URL.revokeObjectURL(activeAudioUrl.value); activeAudioUrl.value = ''; } persist(); }
-  function importRecord(file: File, metadata: Partial<RecordingDraft> = {}) { const id = crypto.randomUUID(); const mimeType = file.type || 'audio/mpeg'; const audioUrl = URL.createObjectURL(file); const record: RecordingRecord = { id, title: metadata.title || file.name.replace(/\.[^.]+$/, ''), course: metadata.course || '', scene: metadata.scene || '个人学习', durationMs: 0, sizeBytes: file.size, createdAt: new Date().toISOString(), mimeType, bookmarks: [], audioUrl, transcriptionStatus: 'unavailable', summaryStatus: 'unavailable' }; records.value.unshift(record); persist(); void saveAudio(id, file); const probe = new Audio(audioUrl); probe.onloadedmetadata = () => { if (Number.isFinite(probe.duration)) { record.durationMs = Math.round(probe.duration * 1000); persist(); } }; activeAudioUrl.value = audioUrl; return record; }
+  function addBookmark(title = '课堂重点', type = '课堂重点', remark = '') { const record = activeRecord.value; if (!record) return; const bookmark: RecordingBookmark = { id: crypto.randomUUID(), timestampMs: Math.round(elapsedMs.value), title, type, remark, createdAt: new Date().toISOString() }; record.bookmarks.push(bookmark); persist(); void recordingApi.update(record.id, { bookmarks: record.bookmarks }).catch(() => undefined); }
+  async function loadAudio(id: string) { let blob = await readAudio(id); if (!blob) { try { blob = await recordingApi.audio(id); await saveAudio(id, blob); } catch { return ''; } } if (activeAudioUrl.value) URL.revokeObjectURL(activeAudioUrl.value); activeAudioUrl.value = URL.createObjectURL(blob); return activeAudioUrl.value; }
+  async function remove(id: string) { await deleteAudio(id).catch(() => undefined); void recordingApi.remove(id).catch(() => undefined); records.value = records.value.filter(record => record.id !== id); if (activeRecordId.value === id) { activeRecordId.value = null; if (activeAudioUrl.value) URL.revokeObjectURL(activeAudioUrl.value); activeAudioUrl.value = ''; } persist(); }
+  function importRecord(file: File, metadata: Partial<RecordingDraft> = {}) { const id = crypto.randomUUID(); const mimeType = file.type || 'audio/mpeg'; const audioUrl = URL.createObjectURL(file); const record: RecordingRecord = { id, title: metadata.title || file.name.replace(/\.[^.]+$/, ''), course: metadata.course || '', scene: metadata.scene || '个人学习', durationMs: 0, sizeBytes: file.size, createdAt: new Date().toISOString(), mimeType, bookmarks: [], audioUrl, transcriptionStatus: 'unavailable', summaryStatus: 'unavailable' }; records.value.unshift(record); persist(); void saveAudio(id, file).then(() => publish(record)); const probe = new Audio(audioUrl); probe.onloadedmetadata = () => { if (Number.isFinite(probe.duration)) { record.durationMs = Math.round(probe.duration * 1000); persist(); } }; activeAudioUrl.value = audioUrl; return record; }
+  function byId(id: string) { return records.value.find(item => item.id === id) || null; }
+  function patchRecord(next: RecordingRecord) { records.value = records.value.map(item => item.id === next.id ? { ...item, ...next } : item); persist(); }
+  async function sync() {
+    try {
+      const remote = await recordingApi.list();
+      const known = new Set(remote.map(item => item.id));
+      const merged = remote.slice();
+      for (const item of records.value) if (!known.has(item.id)) { merged.push(item); void publish(item); }
+      records.value = merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      persist();
+      remote.filter(item => item.transcriptionStatus === 'waiting' || item.transcriptionStatus === 'processing' || item.summaryStatus === 'waiting').forEach(item => void poll(item.id));
+    } catch { /* 服务器不可达时保留本地缓存，录音功能本身不受影响 */ }
+  }
+  async function publish(record: RecordingRecord) {
+    try {
+      const created = await recordingApi.create({ id: record.id, title: record.title, course: record.course, scene: record.scene, language: record.language || '中文', durationMs: record.durationMs, sizeBytes: record.sizeBytes, mimeType: record.mimeType, bookmarks: record.bookmarks });
+      patchRecord({ ...record, ...created });
+      const blob = await readAudio(record.id);
+      if (!blob) return;
+      const uploaded = await recordingApi.upload(record.id, blob);
+      patchRecord({ ...record, ...uploaded, transcriptionStatus: uploaded.transcriptionStatus });
+      if (draft.value.autoTranscription !== false) void transcribe(record.id);
+    } catch (error) { errorMessage.value = error instanceof Error ? `录音已保存在本机，同步到服务器失败：${error.message}` : '录音同步到服务器失败，已保留本机副本。'; }
+  }
+  async function transcribe(id: string) {
+    const record = byId(id); if (!record) return;
+    patchRecord({ ...record, transcriptionStatus: 'waiting' });
+    try { patchRecord(await recordingApi.transcribe(id, record.language || '中文')); void poll(id); }
+    catch (error) { patchRecord({ ...record, transcriptionStatus: 'failed', lastError: error instanceof Error ? error.message : '转写任务创建失败' }); }
+  }
+  async function summarize(id: string) {
+    const record = byId(id); if (!record) return;
+    patchRecord({ ...record, summaryStatus: 'waiting' });
+    try { patchRecord(await recordingApi.summarize(id)); void poll(id); }
+    catch (error) { patchRecord({ ...record, summaryStatus: 'failed', lastError: error instanceof Error ? error.message : '摘要任务创建失败' }); }
+  }
+  async function poll(id: string) {
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      try { patchRecord(await recordingApi.detail(id)); } catch { return; }
+      const current = byId(id);
+      if (!current) return;
+      const busy = current.transcriptionStatus === 'waiting' || current.transcriptionStatus === 'processing' || current.summaryStatus === 'waiting';
+      if (!busy) return;
+    }
+  }
   function clearError() { if (status.value === 'error') status.value = 'idle'; errorMessage.value = ''; }
-  return { records, status, draft, activeRecordId, elapsedMs, level, errorMessage, activeAudioUrl, analyserNode, isSupported, activeRecord, statistics, isLive, persist, resetDraft, start, pause, resume, stop, addBookmark, loadAudio, remove, importRecord, clearError };
+  return { records, status, draft, activeRecordId, elapsedMs, level, errorMessage, activeAudioUrl, analyserNode, isSupported, activeRecord, statistics, isLive, persist, resetDraft, start, pause, resume, stop, addBookmark, loadAudio, remove, importRecord, clearError, sync, publish, transcribe, summarize, poll };
 });
