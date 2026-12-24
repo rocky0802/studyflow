@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>StudyFlow typography fixture</title></head>
+<body>
+  <div id="fixture"></div>
+  <script type="module">
+    // Development fixture for the actual Markdown component. Not an app route
+    // or a Vite production entry, and never writes account or model state.
+    import { createApp, ref, h } from 'vue';
+    import MarkdownRenderer from '/src/shared/components/MarkdownRenderer.vue';
+    import '/src/shared/styles/global.css';
+    import '/src/layouts/main-layout.css';
+    import '/src/modules/chat/styles/chat.css';
+    const sample = [
+      '# 一级标题：知识梳理', '## 二级标题：核心概念', '### 三级标题：示例分析', '#### 四级标题：实践',
+      '这是一段 16px 的中文与 English 123 正文。**重点使用 600 字重**，普通段落保持自然。',
+      '第二段用于检查段落间距。行内代码 `const answer = 42;`。',
+      '- 复习概念\n- 完成练习\n- 对照答案',
+      '> 引用内容保持略小字号与清晰边框。',
+      '| 科目 | 核心概念 | 学习建议 |\n| --- | --- | --- |\n| 算法 | 时间复杂度 | 多做练习 |',
+      '```ts\nconst longLine = "' + 'long_code_content_'.repeat(30) + '";\nconsole.log(longLine);\n```',
+      '<img src="https://invalid.example/track" onerror="alert(1)">',
+      '[不安全链接](javascript:alert(1))'
+    ].join('\n\n');
+    createApp({ setup() {
+      const size = ref(16);
+      const dark = ref(false);
+      return () => h('main', { class: 'typography-fixture' }, [
+        h('div', { class: 'fixture-controls' }, [
+          h('label', ['聊天字号 ', h('select', { 'aria-label': '测试聊天字号', value: size.value, onChange: event => size.value = Number(event.target.value) }, [14,16,18,20].map(value => h('option', { value }, `${value}px`)))]),
+          h('button', { onClick: () => { dark.value = !dark.value; document.documentElement.dataset.theme = dark.value ? 'dark' : 'light'; } }, '切换测试主题')
+        ]),
+        h('article', { class: 'message-content', style: { '--chat-font-size': `${size.value / 14}rem` } }, h(MarkdownRenderer, { content: sample }))
+      ]);
+    } }).mount('#fixture');
+  </script>
+  <style>.typography-fixture{max-width:880px;margin:auto;padding:24px;background:var(--surface)}.fixture-controls{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:24px}.fixture-controls :is(select,button){min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--surface)}</style>
+</body>
+</html>

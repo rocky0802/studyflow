@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>StudyFlow notification state fixture</title></head>
+<body>
+  <div id="fixture"></div>
+  <script type="module">
+    // Visual-only development fixture. Not a production entry or application route.
+    // Failure and loading states are explicitly simulated; no authenticated API is called.
+    import { createApp, h } from 'vue';
+    import { createPinia } from 'pinia';
+    import { createRouter, createMemoryHistory } from 'vue-router';
+    import NotificationView from '/src/modules/notification/views/NotificationView.vue';
+    import NotificationBell from '/src/modules/notification/components/NotificationBell.vue';
+    import NotificationDetail from '/src/modules/notification/components/NotificationDetail.vue';
+    import NotificationFeedback from '/src/modules/notification/components/NotificationFeedback.vue';
+    import { useNotificationStore } from '/src/modules/notification/stores/notification.store.ts';
+    import '/src/shared/styles/global.css';
+    import '/src/layouts/main-layout.css';
+    import '/src/modules/notification/styles/notification.css';
+    const pinia = createPinia();
+    const store = useNotificationStore(pinia);
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
+    await router.push('/notifications');
+    createApp({ setup() {
+      const scenario = value => {
+        store.loading = value === 'loading';
+        store.error = value === 'error' ? '测试夹具：模拟网络请求失败，请检查网络后重试。' : '';
+        store.notifications = [];
+        store.pagination.total = 0;
+        store.initialized = true;
+      };
+      return () => h('main', { class: 'fixture' }, [
+        h('header', { class: 'fixture-controls' }, [
+          h('strong', '通知状态测试夹具（模拟状态）'),
+          ...[['error', '模拟网络失败'], ['loading', '模拟初始加载'], ['empty', '模拟空消息']].map(([value, label]) => h('button', { class: 'nf-button', onClick: () => scenario(value) }, label)),
+          h('button', { class: 'nf-button', onClick: () => document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }, '切换测试主题'),
+          h(NotificationBell)
+        ]), h(NotificationView), h(NotificationDetail), h(NotificationFeedback)
+      ]);
+    } }).use(pinia).use(router).mount('#fixture');
+  </script>
+  <style>.fixture{max-width:1328px;margin:0 auto;padding:24px}.fixture-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:32px}.fixture-controls>strong{font-size:12px;color:var(--text-muted)}</style>
+</body>
+</html>

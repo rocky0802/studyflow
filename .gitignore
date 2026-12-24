@@ -1,0 +1,27 @@
+# IDE and local project metadata
+.idea/
+.vscode/
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# Build output and dependency caches
+backend/target/
+backend/.maven-cache/
+frontend/node_modules/
+frontend/dist/
+
+# Runtime data and logs
+backend/data/
+backend/*.log
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,6 @@
+/target/
+/.maven-cache/
+/data/migration-backups/
+*.log
+.env
+.env.local

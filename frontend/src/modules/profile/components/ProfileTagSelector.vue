@@ -1,0 +1,9 @@
+<script setup lang="ts">
+import { ref, useId } from 'vue';
+import AppIcon from '@/shared/components/AppIcon.vue';
+const props = defineProps<{ modelValue: string[]; options: string[]; label: string; custom?: boolean }>();
+const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>(); const input = ref(''); const error = ref(''); const id = useId();
+function toggle(value: string) { error.value = ''; if (props.modelValue.includes(value)) emit('update:modelValue', props.modelValue.filter(v => v !== value)); else if (props.modelValue.length >= 20) error.value = '最多可添加 20 个标签。'; else emit('update:modelValue', [...props.modelValue, value]); }
+function add() { const value = input.value.trim(); if (!value || value.length > 30 || /[\p{Cc}\p{Cf}]/u.test(value)) { error.value = '标签需要为 1～30 个字符，不能包含控制字符。'; return; } if (!props.modelValue.includes(value)) toggle(value); input.value = ''; }
+</script>
+<template><div class="pf-tag-selector" role="group" :aria-label="label"><div class="pf-tags"><button v-for="option in options" :key="option" class="pf-tag" :class="{ selected: modelValue.includes(option) }" type="button" :aria-pressed="modelValue.includes(option)" @click="toggle(option)"><AppIcon v-if="modelValue.includes(option)" name="check" :size="12" />{{ option }}</button><button v-for="tag in modelValue.filter(v => !options.includes(v))" :key="tag" class="pf-tag selected" type="button" :aria-label="`删除${tag}标签`" @click="toggle(tag)">{{ tag }}<AppIcon name="close" :size="12" /></button></div><div v-if="custom" class="pf-custom-tag"><input :id="id" v-model="input" maxlength="30" :aria-label="`自定义${label}`" :placeholder="`添加自定义${label}`" @keydown.enter.prevent="add" /><button class="pf-button" type="button" :disabled="!input.trim()" @click="add"><AppIcon name="plus" :size="15" />添加</button></div><p v-if="error" class="pf-field-error" role="alert">{{ error }}</p></div></template>
