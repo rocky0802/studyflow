@@ -340,6 +340,14 @@ npm run build
 - 执行记录、失败状态、延迟重试和站内通知
 - 普通提醒和 AI 自动化任务
 
+### 欢迎页天气
+
+- `GET /api/weather/current` 真实天气接入（Open-Meteo 地理编码/预报 + BigDataCloud 坐标逆地理，无需 API Key）
+- 登录校验、每用户限流、按城市/坐标与单位缓存 20 分钟并合并并发请求
+- WMO 天气码归一化为 `clear`、`partly-cloudy`、`cloudy`、`rain`、`snow`，返回中文描述、当地昼夜与 UTC 观测时间
+- 重名城市返回省份消歧（如 `杭州（浙江）`），该名称可再次作为城市查询
+- 配置项见 `backend/.env.example` 与 `docs/weather-api-contract.md`，`WEATHER_ENABLED=false` 时返回 503 `WEATHER_NOT_CONFIGURED`
+
 ### QQ Bot
 
 - OneBot 11 连接配置、Webhook、消息去重和运行日志

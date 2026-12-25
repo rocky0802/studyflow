@@ -43,6 +43,15 @@ studyflow:
     mail-from: ${SMTP_FROM:}
   ai:
     encryption-key: ${MODEL_ENCRYPTION_KEY:}
+  weather:
+    enabled: ${WEATHER_ENABLED:true}
+    provider: ${WEATHER_PROVIDER:open-meteo}
+    geocoding-base-url: ${WEATHER_GEOCODING_BASE_URL:https://geocoding-api.open-meteo.com}
+    forecast-base-url: ${WEATHER_FORECAST_BASE_URL:https://api.open-meteo.com}
+    reverse-base-url: ${WEATHER_REVERSE_BASE_URL:https://api.bigdatacloud.net}
+    timeout-ms: ${WEATHER_TIMEOUT_MS:3000}
+    cache-ttl-minutes: ${WEATHER_CACHE_TTL_MINUTES:20}
+    rate-limit-per-minute: ${WEATHER_RATE_LIMIT_PER_MINUTE:30}
   bot:
     # Comma-separated host or host:port entries for intentionally local OneBot services.
     allowed-endpoints: ${BOT_ALLOWED_ENDPOINTS:}
