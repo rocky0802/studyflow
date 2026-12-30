@@ -1,7 +1,7 @@
 import { apiRequest as sharedRequest } from '@/shared/api/client';
 import type { OcrCapabilities, OcrEngine, OcrHistoryQuery, OcrPage, OcrResult, OcrSettings, OcrTask } from '../types/ocr.types';
 const id = encodeURIComponent;
-const apiRequest = <T>(path: string, options: RequestInit = {}) => sharedRequest<T>(path, { ...options, signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(path === '/ocr/files' ? 120000 : 20000)]) : undefined });
+const apiRequest = <T>(path: string, options: RequestInit = {}) => sharedRequest<T>(path, { ...options, signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout((path === '/ocr/files' || path === '/ocr/tasks') ? 120000 : 20000)]) : undefined });
 const json = (method: string, body: unknown, signal?: AbortSignal): RequestInit => ({ method, body: JSON.stringify(body), signal });
 export const ocrApi = {
   capabilities: (signal?: AbortSignal) => apiRequest<OcrCapabilities>('/ocr/capabilities', { signal }),

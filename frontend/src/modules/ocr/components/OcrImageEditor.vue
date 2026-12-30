@@ -11,8 +11,30 @@ const size = reactive({ width: 600, height: 420 }); const cropStart = ref<OcrPoi
 let lastDistance = 0; let observer: ResizeObserver | undefined;
 const imageRect = computed(() => !cropMode.value && props.item?.edit.crop ? props.item.edit.crop : { x: 0, y: 0, width: props.item?.width || 1, height: props.item?.height || 1 });
 const rotation = computed(() => cropMode.value ? 0 : props.item?.edit.rotation || 0);
-const hasEdits = computed(() => Boolean(props.item?.edit.rotation || props.item?.edit.crop));
+const hasEdits = computed(() => Boolean(props.item?.edit.rotation || props.item?.edit.crop || props.item?.edit.splitRatio));
 const imageStyle = computed(() => ({ width: `${imageRect.value.width}px`, height: `${imageRect.value.height}px`, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(${scale.value}) rotate(${rotation.value}deg)` }));
+// The divider lives in screen orientation, like the bitmap sent to OCR.
+const splitStyle = computed(() => {
+  const sideways = rotation.value % 180 !== 0;
+  const { width, height } = imageRect.value;
+  return {
+    width: `${(sideways ? height : width) * scale.value}px`,
+    height: `${(sideways ? width : height) * scale.value}px`,
+    transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px))`,
+  };
+});
+function setSplit(ratio?: number) {
+  if (!props.item?.file || props.busy || cropMode.value) return;
+  const splitRatio = ratio == null ? undefined : Math.min(.95, Math.max(.05, ratio));
+  if (splitRatio !== props.item.edit.splitRatio) emit('edit', { ...props.item.edit, splitRatio });
+}
+function dragSplit(event: PointerEvent) {
+  const handle = event.currentTarget as HTMLElement;
+  if (event.type === 'pointerdown') handle.setPointerCapture(event.pointerId);
+  if (!handle.hasPointerCapture(event.pointerId)) return;
+  const bounds = handle.parentElement!.getBoundingClientRect();
+  if (bounds.width) setSplit((event.clientX - bounds.left) / bounds.width);
+}
 const cropSelection = computed(() => cropStart.value && cropEnd.value ? { x: Math.min(cropStart.value.x, cropEnd.value.x), y: Math.min(cropStart.value.y, cropEnd.value.y), width: Math.abs(cropEnd.value.x - cropStart.value.x), height: Math.abs(cropEnd.value.y - cropStart.value.y) } : undefined);
 const boxes = computed(() => props.item?.result?.blocks?.filter(block => block.polygon?.length && props.item?.result?.imageWidth && props.item?.result?.imageHeight) || []);
 function fit() {
@@ -23,7 +45,7 @@ function fit() {
 function zoom(factor: number) { scale.value = Math.max(.01, Math.min(8, scale.value * factor)); }
 function choose(event: Event) { const input = event.target as HTMLInputElement; if (input.files) emit('files', Array.from(input.files)); input.value = ''; }
 function drop(event: DragEvent) { draggingOver.value = false; if (!props.busy && event.dataTransfer?.files) emit('files', Array.from(event.dataTransfer.files)); }
-function rotate(value: number) { if (props.item) emit('edit', { ...props.item.edit, rotation: (props.item.edit.rotation + value + 360) % 360 }); }
+function rotate(value: number) { if (props.item) emit('edit', { ...props.item.edit, splitRatio: undefined, rotation: (props.item.edit.rotation + value + 360) % 360 }); }
 function toggleCrop() { cropMode.value = !cropMode.value; cropStart.value = undefined; cropEnd.value = undefined; requestAnimationFrame(fit); }
 function applyCrop() { const crop = cropSelection.value; if (!crop || crop.width < 4 || crop.height < 4 || !props.item) return; emit('edit', { rotation: props.item.edit.rotation, crop: { x: Math.round(crop.x), y: Math.round(crop.y), width: Math.round(crop.width), height: Math.round(crop.height) } }); cropMode.value = false; requestAnimationFrame(fit); }
 function point(event: PointerEvent): OcrPoint {
@@ -74,6 +96,8 @@ onBeforeUnmount(() => { observer?.disconnect(); document.removeEventListener('pa
       <template v-if="item?.previewUrl && !item.sample">
         <button title="缩小" aria-label="缩小" :disabled="cropMode" @click="zoom(.8)"><AppIcon name="zoom-out" :size="17" /></button><button title="恢复原始比例" aria-label="恢复原始比例" :disabled="cropMode" class="ocr-zoom-value" @click="scale = 1; pan.x = 0; pan.y = 0">{{ Math.round(scale * 100) }}%</button><button title="放大" aria-label="放大" :disabled="cropMode" @click="zoom(1.25)"><AppIcon name="zoom-in" :size="17" /></button><span class="ocr-divider"></span>
         <button title="适应窗口" aria-label="适应窗口" @click="fit"><AppIcon name="maximize" :size="17" /></button><button title="向左旋转 90 度" aria-label="向左旋转 90 度" :disabled="busy || cropMode" @click="rotate(-90)"><AppIcon name="rotate-left" :size="17" /></button><button title="向右旋转 90 度" aria-label="向右旋转 90 度" :disabled="busy || cropMode" @click="rotate(90)"><AppIcon name="rotate-right" :size="17" /></button><button title="手动裁剪识别区域" aria-label="手动裁剪识别区域" :aria-pressed="cropMode" :disabled="busy || !item.file" @click="toggleCrop"><AppIcon name="crop" :size="17" /></button><span class="ocr-divider"></span>
+        <button class="ocr-split-toggle" :aria-pressed="item.edit.splitRatio != null" :disabled="busy || cropMode || !item.file"
+          title="拖动分隔线，先识别左栏再识别右栏" @click="setSplit(item.edit.splitRatio == null ? 0.5 : undefined)">分栏</button>
         <button title="恢复原图" aria-label="恢复原图" :disabled="busy || !hasEdits" @click="emit('edit', { rotation: 0 })"><AppIcon name="refresh" :size="17" /></button><button title="全屏预览" aria-label="全屏预览" @click="fullscreen"><AppIcon name="external" :size="17" /></button><button class="ocr-toolbar-last" title="移除当前图片" aria-label="移除当前图片" :disabled="busy" @click="emit('remove')"><AppIcon name="trash" :size="17" /></button>
       </template><span v-else><AppIcon name="image" :size="16" />{{ item?.sample ? '示例内容 · 仅用于体验结果编辑' : '支持拖拽、粘贴或拍照上传' }}</span>
     </div>
@@ -87,8 +111,17 @@ onBeforeUnmount(() => { observer?.disconnect(); document.removeEventListener('pa
         <svg v-else-if="showBoxes && !item.stale && boxes.length" class="ocr-box-overlay" :viewBox="`0 0 ${imageRect.width} ${imageRect.height}`"><polygon v-for="block in boxes" :key="block.id" :points="polygon(block.polygon!)" :class="{ active: highlighted === block.id }" :stroke-width="1.5 / scale" tabindex="0" role="button" :aria-label="`定位文字：${block.text}`" @pointerdown.stop @mouseenter="emit('highlight', block.id)" @focus="emit('highlight', block.id)" @click.stop="emit('highlight', block.id)" @keydown.enter="emit('highlight', block.id)" /></svg>
       </div>
       <div v-else class="ocr-empty"><AppIcon name="image" :size="36" /><h3>{{ imageFailed ? '图片预览加载失败' : '原始图片未在本机保留' }}</h3><p>{{ item.sample ? '这是一份学习笔记结果示例，可在右侧体验编辑和导出。' : '可继续校对右侧结果，重新编辑图片需要再次选择原文件。' }}</p><button class="ocr-button" @click="picker?.click()">重新选择图片</button></div>
+      <div v-if="item?.edit.splitRatio != null && !cropMode && item.previewUrl && !imageFailed" class="ocr-split-layer" :style="splitStyle">
+        <div class="ocr-split-handle" role="slider" aria-label="左右栏分隔线" :tabindex="busy ? -1 : 0" :aria-disabled="busy"
+          aria-valuemin="5" aria-valuemax="95" :aria-valuenow="Math.round(item.edit.splitRatio * 100)"
+          :style="{ left: item.edit.splitRatio * 100 + '%' }"
+          @pointerdown.stop.prevent="dragSplit" @pointermove.stop="dragSplit"
+          @keydown.left.prevent="setSplit(item.edit.splitRatio - 0.01)" @keydown.right.prevent="setSplit(item.edit.splitRatio + 0.01)">
+          <span aria-hidden="true">↔</span>
+        </div>
+      </div>
       <div v-if="cropMode" class="ocr-crop-actions" @pointerdown.stop><span>在原图上拖动选择区域</span><button @click="toggleCrop">取消</button><button class="primary" :disabled="!cropSelection || cropSelection.width < 4 || cropSelection.height < 4" @click="applyCrop">应用裁剪</button></div>
     </div>
-    <footer class="ocr-image-footer"><span v-if="item">{{ item.width ? `${item.width} × ${item.height} px` : '图片尺寸未提供' }} <span class="ocr-dot">·</span> {{ hasEdits ? '识别时使用裁剪 / 旋转后的图片' : '识别时使用原图' }}</span><span v-else><AppIcon name="lock" :size="13" />点击识别前，图片保留在本机</span><label v-if="boxes.length"><input v-model="showBoxes" type="checkbox" />识别框</label><span v-else-if="item?.previewUrl">滚轮缩放 · 拖拽移动</span></footer>
+    <footer class="ocr-image-footer"><span v-if="item">{{ item.width ? `${item.width} × ${item.height} px` : '图片尺寸未提供' }} <span class="ocr-dot">·</span> {{ item.edit.splitRatio != null && !cropMode ? '拖动分隔线，先左后右识别' : hasEdits ? '识别时使用裁剪 / 旋转后的图片' : '识别时使用原图' }}</span><span v-else><AppIcon name="lock" :size="13" />点击识别前，图片保留在本机</span><label v-if="boxes.length"><input v-model="showBoxes" type="checkbox" />识别框</label><span v-else-if="item?.previewUrl">滚轮缩放 · 拖拽移动</span></footer>
   </section>
 </template>

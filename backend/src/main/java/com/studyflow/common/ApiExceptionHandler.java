@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {AuthController.class, UserProfileController.class, ChatController.class, ModelController.class, ProviderController.class, BotController.class, BotWebhookController.class, ScheduledTaskController.class, NotesController.class})
+@RestControllerAdvice(assignableTypes = {AuthController.class, UserProfileController.class, ChatController.class, ModelController.class, ProviderController.class, BotController.class, BotWebhookController.class, ScheduledTaskController.class, NotesController.class, com.studyflow.ocr.OcrController.class})
 public class ApiExceptionHandler {
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<?> api(ApiException e) { return error(e.status(), e.code(), e.getMessage()); }

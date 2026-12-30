@@ -35,7 +35,7 @@ export function useOcrWorkspace() {
       const available = value.engines.find(item => item.available && item.supportedModes.includes(settings.mode));
       if (!available) { settings.mode = value.engines.find(item => item.available)?.supportedModes[0] || 'GENERAL'; }
       chooseMode(settings.mode);
-      if (!value.engines.some(item => item.available)) serviceError.value = '暂无可用 OCR 引擎，请联系管理员接入识别服务。';
+      if (!value.engines.some(item => item.available)) serviceError.value = value.engines[0]?.unavailableReason || '暂无可用 OCR 引擎，请联系管理员接入识别服务。';
       if (value.history) void loadHistory();
     } catch (cause) {
       if (active()) { capabilities.value = undefined; serviceError.value = cause instanceof ApiError && [404, 405, 501].includes(cause.status) ? 'OCR 服务尚未接入，图片可在本地预览和编辑，暂时无法真实识别。' : message(cause); }
@@ -133,7 +133,7 @@ export function useOcrWorkspace() {
         if (!active()) return;
         item.task.fileId = uploaded.id;
         if (cancelRequested.has(item.localId)) { item.task.status = 'CANCELED'; return; }
-        item.task = await ocrApi.create(uploaded.id, { ...snapshot, range: item.edit.crop ? 'CROP' : 'IMAGE' }, abort.signal);
+        item.task = await ocrApi.create(uploaded.id, { ...snapshot, splitRatio: item.edit.splitRatio, range: item.edit.crop ? 'CROP' : 'IMAGE' }, abort.signal);
         item.resultEdit = { ...item.edit, crop: item.edit.crop ? { ...item.edit.crop } : undefined };
       } else if (item.task.id) { item.task = await ocrApi.retry(item.task.id, abort.signal); }
       if (!active()) return;

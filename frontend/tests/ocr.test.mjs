@@ -103,6 +103,30 @@ test('missing backend leaves upload local and never fabricates recognition or en
   finally { ctx.close(); }
 });
 
+test('column position belongs to one image and does not leak into the next task', async () => {
+  const ratios = [];
+  globalThis.fetch = async (path, options) => {
+    if (path.endsWith('/capabilities')) return response(capabilities);
+    if (path.endsWith('/files')) return response({ id: 'file-' + ratios.length });
+    if (path.endsWith('/tasks') && options.method === 'POST') {
+      ratios.push(JSON.parse(options.body).splitRatio);
+      return response(serverTask('task-' + ratios.length));
+    }
+    if (path.endsWith('/result')) return response({ taskId: 'task-' + ratios.length, originalText: 'OCR' });
+    return response({ items: [], total: 0 });
+  };
+  const ctx = await mountWorkspace();
+  try {
+    await ctx.w.addFiles([png(128, 64, 'book.png'), png(64, 64, 'notes.png')]);
+    ctx.w.setEdit({ rotation: 0, splitRatio: 0.55 });
+    await ctx.w.start(true);
+    assert.deepEqual(ratios, [0.55, undefined]);
+    ctx.w.setEdit({ rotation: 0 });
+    assert.equal(ctx.w.current.value.stale, true);
+    assert.equal(ctx.w.current.value.edit.splitRatio, undefined);
+  } finally { ctx.close(); }
+});
+
 test('batch tasks run in queue order and originals remain distinct from corrected content', async () => {
   let files = 0, created = 0; const order = [];
   globalThis.fetch = async (path, options) => {
