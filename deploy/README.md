@@ -7,10 +7,12 @@ deploy/
 ├── compose.yaml          # mysql + backend + web 三容器编排
 ├── .env.example          # 环境变量模板（复制成 .env 后填真实值）
 ├── gen-env.sh            # 生成随机密码与 MODEL_ENCRYPTION_KEY
-└── asr-server/           # 录音转写服务（faster-whisper + OpenAI 兼容 HTTP）
-    ├── main.py           # FastAPI：GET /health、POST /v1/audio/transcriptions
-    ├── run.sh            # 启动脚本（端口 17860，用于快速验证）
-    └── run-large.sh      # 正式启动脚本（端口 17861，默认 large-v3）
+└── asr-server/           # 录音转写服务（两种引擎，都走 OpenAI 兼容 HTTP）
+    ├── main.py           # faster-whisper 版：GET /health、POST /v1/audio/transcriptions
+    ├── run.sh            # faster-whisper 启动脚本（端口 17860，用于快速验证）
+    ├── run-large.sh      # faster-whisper 正式启动脚本（端口 17861，默认 large-v3，走 GPU）
+    ├── sensevoice_main.py # SenseVoice 版：同样接口，纯 CPU，音频用 ffmpeg 解码 + VAD 切段
+    └── run-sv.sh         # SenseVoice 启动脚本（端口 17863）
 ```
 
 ## 一、准备环境变量
@@ -70,6 +72,31 @@ setsid nohup env WHISPER_MODEL=large-v3 bash deploy/asr-server/run-large.sh \
 ```bash
 ( crontab -l 2>/dev/null; echo '@reboot cd $HOME/asr-server && setsid nohup env WHISPER_MODEL=large-v3 bash run-large.sh > $HOME/asr-large.log 2>&1 < /dev/null' ) | crontab -
 ```
+
+## 四点五、第二种转写引擎：SenseVoice-Small（可选，纯 CPU）
+
+与 faster-whisper 版接口完全一致，`ASR_BASE_URL` 改端口即可互换，后端无需重编。
+
+```bash
+python3 -m venv ~/asr-sv-venv && ~/asr-sv-venv/bin/pip install \
+  sherpa-onnx==1.13.6 soundfile numpy fastapi "uvicorn[standard]" python-multipart imageio-ffmpeg
+# 模型（int8，约 229MB）+ VAD，放 ~/asr-sv-models/sense-voice/{model.int8.onnx,tokens.txt,silero_vad.onnx}
+setsid nohup bash deploy/asr-server/run-sv.sh > /dev/null 2>&1 < /dev/null &
+```
+
+宿主机监听 17863，`.env` 写 `ASR_BASE_URL=http://172.17.0.1:17863/v1`、`ASR_MODEL=sensevoice-small`、`ASR_API_KEY=` 留空。
+
+实测对比（同一段 4 分 57 秒中文课堂音频，24 核 CPU）：
+
+| 引擎 | 耗时 | RTF | 术语准确度 |
+|---|---|---|---|
+| faster-whisper large-v3（GPU） | 14.0s | 0.047 | 自顶向下/递归/LR 记错，无标点 |
+| SenseVoice-Small int8（CPU 8 线程） | 5.5s | 0.018 | 术语基本正确、标点完整，个别专名错 |
+
+两个工程坑（都已修正，改代码时别踩回去）：
+
+1. **启动必须加 `--http h11`**。Java HttpClient 会带 h2c 升级头，uvicorn 默认的 httptools 解析器会把这类请求的 body 丢掉，后端稳定拿到 `422 {"detail":[{"loc":["body","file"],"msg":"Field required"}]}`。症状是后端日志 `ASR upstream returned 422`，而服务端日志只有一行 `WARNING: Unsupported upgrade request.`
+2. **长音频必须先切段**。SenseVoice 是短句模型，直接喂 40 分钟音频质量会崩，`sensevoice_main.py` 用 silero VAD 切成 ≤25s 语音段再逐段识别、按标点拼接。
 
 ## 五、配置大模型（AI 摘要与对话）
 
