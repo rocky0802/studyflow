@@ -1,7 +1,7 @@
 export type OcrMode = 'GENERAL' | 'HANDWRITING' | 'FORMULA' | 'TABLE' | 'QUESTION' | 'DOCUMENT';
 export type OcrTaskStatus = 'PENDING' | 'UPLOADING' | 'QUEUED' | 'PREPROCESSING' | 'PROCESSING' | 'PARSING' | 'COMPLETED' | 'FAILED' | 'CANCELED';
 export interface OcrPoint { x: number; y: number }
-export interface OcrTextBlock { id: string; text: string; polygon?: OcrPoint[]; confidence?: number; type?: string; pageNumber?: number }
+export interface OcrTextBlock { id: string; text: string; needsReview?: boolean; polygon?: OcrPoint[]; confidence?: number; type?: string; pageNumber?: number }
 export interface OcrFormula { id: string; latex: string; displayMode: boolean }
 export interface OcrCell { text: string; rowSpan?: number; colSpan?: number; confidence?: number }
 export interface OcrTable { id: string; title?: string; headerRows: number; rows: OcrCell[][] }
@@ -27,8 +27,8 @@ export interface OcrTask {
   engineId: string; engineName?: string; language: string; status: OcrTaskStatus; progress?: number;
   durationMs?: number; errorMessage?: string; createdAt: string; completedAt?: string;
 }
-export interface OcrSettings { mode: OcrMode; engineId: string; language: string; options: OcrAdvancedOption[]; range: 'IMAGE' | 'CROP' }
-export interface OcrImageEdit { rotation: number; crop?: { x: number; y: number; width: number; height: number } }
+export interface OcrSettings { mode: OcrMode; engineId: string; language: string; options: OcrAdvancedOption[]; range: 'IMAGE' | 'CROP'; splitRatio?: number }
+export interface OcrImageEdit { rotation: number; splitRatio?: number; crop?: { x: number; y: number; width: number; height: number } }
 export interface OcrItem {
   localId: string; file?: File; previewUrl?: string; width: number; height: number; edit: OcrImageEdit;
   task: OcrTask; result?: OcrResult; originalResult?: OcrResult; text: string; dirty: boolean; stale: boolean; sample?: boolean;
