@@ -30,16 +30,20 @@ test('weather contract validates responses, caches for 20 minutes, and coalesces
   let calls = 0;
   let requestUrl = '';
   let mode = 'valid';
-  globalThis.localStorage = { getItem: () => 'test-only-token' };
+  let token = 'test-only-token';
+  globalThis.localStorage = { getItem: () => token };
   Date.now = () => now;
   globalThis.fetch = async (url, options) => {
     calls++; requestUrl = url;
-    assert.equal(options.headers.Authorization, 'Bearer test-only-token');
+    assert.equal(options.headers.Authorization, `Bearer ${token}`);
     assert.ok(options.signal);
     if (mode === 'unavailable') return { ok: false };
+    const observedAt = new Date(mode === 'stale' ? now - 61 * 60_000 : now).toISOString();
     return { ok: true, json: async () => ({ success: true, data: {
       city: '杭州', temperature: 20, description: '多云', condition: mode === 'unknown' ? 'unknown' : 'partly-cloudy',
-      isDay: false, observedAt: new Date(mode === 'stale' ? now - 61 * 60_000 : now).toISOString(), demo: true
+      demo: mode === 'demo' ? true : undefined,
+      isDay: false, observedAt, temperatureMax: 25, temperatureMin: 15, unit: new URL(url, 'http://localhost').searchParams.get('unit'),
+      updatedAt: new Date(now).toISOString()
     } }) };
   };
   try {
@@ -47,8 +51,9 @@ test('weather contract validates responses, caches for 20 minutes, and coalesces
     const [first, second] = await Promise.all([api.getCurrentWeather(query), api.getCurrentWeather(query)]);
     assert.equal(calls, 1);
     assert.equal(first, second);
-    assert.equal(first.demo, true);
+    assert.equal(first.demo, undefined);
     assert.equal(first.isDay, false);
+    assert.equal(requestUrl, '/api/weather/current?unit=celsius');
     await api.getCurrentWeather(query);
     assert.equal(calls, 1);
     now += 21 * 60_000;
@@ -56,11 +61,14 @@ test('weather contract validates responses, caches for 20 minutes, and coalesces
     assert.equal(calls, 2);
     await api.getCurrentWeather({ ...query, unit: 'fahrenheit' });
     assert.equal(calls, 3, 'units must use separate cache entries');
-    await api.getCurrentWeather({ city: '', unit: 'celsius', latitude: 30.274123, longitude: 120.155321 });
-    assert.match(requestUrl, /latitude=30.3&longitude=120.2/);
-    assert.doesNotMatch(requestUrl, /274123|155321/);
-    mode = 'unknown'; await assert.rejects(api.getCurrentWeather({ ...query, city: 'unknown' }));
-    mode = 'stale'; await assert.rejects(api.getCurrentWeather({ ...query, city: 'stale' }));
+    await api.getCurrentWeather({ ...query, cityCode: '330100' });
+    assert.equal(calls, 4, 'a changed geocoding identity must invalidate the city entry');
+    token = 'another-session';
+    await api.getCurrentWeather(query);
+    assert.equal(calls, 5, 'a new account never reuses the previous city cache');
+    mode = 'demo'; await assert.rejects(api.getCurrentWeather({ ...query, locationUpdatedAt: 'demo' }));
+    mode = 'unknown'; await assert.rejects(api.getCurrentWeather({ ...query, locationUpdatedAt: 'unknown' }));
+    mode = 'stale'; await assert.rejects(api.getCurrentWeather({ ...query, locationUpdatedAt: 'stale' }));
     mode = 'unavailable'; await assert.rejects(api.getCurrentWeather({ ...query, city: 'offline' }));
     await assert.rejects(api.getCurrentWeather({ city: '', unit: 'celsius' }));
   } finally {

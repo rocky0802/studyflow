@@ -1,52 +1,162 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue';
+import { useRoute } from 'vue-router';
 import AppIcon from '@/shared/components/AppIcon.vue';
+import MarkdownRenderer from '@/shared/components/MarkdownRenderer.vue';
+import { useReadingTimer, useTaskTimer } from '@/modules/dashboard/composables/useLearningSession';
 import { useProviderStore } from '@/modules/provider/stores/provider.store';
-import { knowledgeApi, knowledgeMockMode } from '../api/knowledge.api';
-import { useKnowledge } from '../composables/useKnowledge';
-import type { KnowledgeArtifact, KnowledgeBase, KnowledgeCitation, KnowledgeDocument } from '../types/knowledge.types';
+import { knowledgeApi as api } from '../api/knowledge.api';
+import { labels,formatBytes,formatDate,type KnowledgeBase,type KnowledgeDocument,type Chunk } from '../types/knowledge.types';
+import KnowledgeSettings from '../components/KnowledgeSettings.vue';
+import KnowledgeImport from '../components/KnowledgeImport.vue';
+import KnowledgeAssistant from '../components/KnowledgeAssistant.vue';
+import LearningPoints from '@/modules/settings/components/LearningPoints.vue';
 import '../styles/knowledge.css';
-
-const route = useRoute(); const router = useRouter(); const providerStore = useProviderStore(); const { documents, loadDocuments, upload } = useKnowledge();
-const navigator = globalThis.navigator;
-const base = ref<KnowledgeBase | null>(null); const loading = ref(true); const error = ref(''); const uploadsOpen = ref(false); const fileInput = ref<HTMLInputElement | null>(null); const dragOver = ref(false); const selectedIds = ref<string[]>([]); const busy = ref(false); const preview = ref<KnowledgeDocument | null>(null); const previewUrl = ref(''); const previewText = ref(''); const activeTab = ref<'sources' | 'chat' | 'studio'>('chat'); const sourcesCollapsed = ref(false); const studioOpen = ref(true); const query = ref(''); const question = ref(''); const retrieval = ref(true); const messages = ref<Array<{ id: string; role: 'user' | 'assistant'; content: string; citations: KnowledgeCitation[] }>>([]); const artifacts = ref<KnowledgeArtifact[]>([]); const polling = ref<number | undefined>(); const uploadProgress = ref<Record<string, number>>({});
-const readyDocuments = computed(() => documents.value.filter(document => document.status === 'READY'));
-const selectedDocuments = computed(() => readyDocuments.value.filter(document => selectedIds.value.includes(document.id)));
-const filteredDocuments = computed(() => documents.value.filter(document => document.name.toLowerCase().includes(query.value.toLowerCase())));
-const enabledChatModels = computed(() => providerStore.models.filter(model => model.enabled && model.types.includes('chat') && providerStore.providers.some(provider => provider.id === model.providerId && provider.enabled)));
-const currentModel = computed(() => enabledChatModels.value.find(model => model.id === base.value?.chatModelId) || enabledChatModels.value[0]);
-const suggestions = ['总结当前资料的核心知识点', '梳理本课程的知识结构', '解释资料中的重点和难点', '根据资料生成复习题目'];
-const statusLabels: Record<string, string> = { PENDING: '等待解析', UPLOADING: '上传中', PARSING: '文档解析中', CHUNKING: '文本分块中', EMBEDDING: '向量化处理中', READY: '已就绪', FAILED: '处理失败', CANCELLED: '已取消' };
-const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-async function refresh() { loading.value = true; error.value = ''; try { base.value = await knowledgeApi.get(String(route.params.knowledgeId)); await loadDocuments(String(route.params.knowledgeId)); artifacts.value = await knowledgeApi.artifacts(String(route.params.knowledgeId)); selectedIds.value = readyDocuments.value.map(document => document.id); } catch (cause) { error.value = cause instanceof Error ? cause.message : '知识库加载失败'; } finally { loading.value = false; } }
-onMounted(() => { void providerStore.initialize(); void refresh(); polling.value = window.setInterval(() => { if (documents.value.some(document => ['PENDING', 'PARSING', 'CHUNKING', 'EMBEDDING', 'UPLOADING'].includes(document.status))) void loadDocuments(String(route.params.knowledgeId)); }, 5000); });
-onUnmounted(() => { if (polling.value !== undefined) window.clearInterval(polling.value); if (previewUrl.value) URL.revokeObjectURL(previewUrl.value); });
-function toggleSelected(id: string) { selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter(item => item !== id) : [...selectedIds.value, id]; }
-function selectFiles(files: FileList | File[]) { const valid = Array.from(files).filter(file => /\.(pdf|txt|md|markdown)$/i.test(file.name) && file.size <= 50 * 1024 * 1024); if (valid.length !== files.length) error.value = '仅支持 PDF、TXT 和 Markdown 文件，单个文件最大 50 MB。'; valid.forEach(file => void doUpload(file)); }
-async function doUpload(file: File) { if (!base.value) return; busy.value = true; uploadProgress.value[file.name] = 0; try { await upload(base.value.id, file, value => { uploadProgress.value[file.name] = value; }); if (!knowledgeMockMode) await loadDocuments(base.value.id); if (base.value) base.value.documentCount += 1; } catch (cause) { error.value = cause instanceof Error ? cause.message : `上传 ${file.name} 失败`; } finally { busy.value = false; delete uploadProgress.value[file.name]; } }
-async function removeDocument(document: KnowledgeDocument) { if (!base.value || !window.confirm(`确定删除「${document.name}」吗？`)) return; await knowledgeApi.removeDocument(base.value.id, document.id); selectedIds.value = selectedIds.value.filter(id => id !== document.id); await loadDocuments(base.value.id); await refreshBase(); }
-async function reprocess(document: KnowledgeDocument) { if (!base.value) return; try { await knowledgeApi.reprocess(base.value.id, document.id); await loadDocuments(base.value.id); } catch (cause) { error.value = cause instanceof Error ? cause.message : '重新解析失败'; } }
-async function refreshBase() { if (base.value) base.value = await knowledgeApi.get(base.value.id); }
-async function openPreview(document: KnowledgeDocument) { preview.value = document; previewText.value = ''; previewUrl.value = ''; if (document.mimeType === 'application/pdf') { try { const response = await fetch(`/api/knowledge-bases/${base.value?.id}/documents/${document.id}/preview`, { headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` } }); if (response.ok) previewUrl.value = URL.createObjectURL(await response.blob()); } catch { previewText.value = '暂时无法加载 PDF 预览，请检查后端预览接口。'; } } else { previewText.value = '文本预览需由后端 /preview 接口返回安全处理后的文档内容。'; } }
-function chooseSuggestion(text: string) { question.value = text; nextTick(() => document.querySelector<HTMLTextAreaElement>('.knowledge-chat-input textarea')?.focus()); }
-function copyAnswer(content: string) { void navigator.clipboard?.writeText(content); }
-async function sendQuestion() { if (!base.value || !question.value.trim() || busy.value) return; if (retrieval.value && !selectedDocuments.value.length) { error.value = '请先选择至少一份已就绪资料，再开启知识库检索。'; return; } const content = question.value.trim(); question.value = ''; messages.value.push({ id: `user-${Date.now()}`, role: 'user', content, citations: [] }); busy.value = true; try { if (knowledgeMockMode) throw new Error('演示模式未生成 AI 回复'); const response = await fetch(`/api/knowledge-bases/${base.value.id}/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` }, body: JSON.stringify({ content, documentIds: selectedIds.value, retrieval, modelId: currentModel.value?.id }) }); if (!response.ok) throw new Error('知识库问答后端尚未接入或请求失败'); const result = await response.json() as { answer?: string; citations?: KnowledgeCitation[] }; messages.value.push({ id: `assistant-${Date.now()}`, role: 'assistant', content: result.answer || '后端未返回回答内容。', citations: result.citations || [] }); } catch (cause) { error.value = cause instanceof Error ? cause.message : '知识库问答失败'; } finally { busy.value = false; } }
-async function createArtifact(type: KnowledgeArtifact['type']) { if (!base.value) return; try { if (knowledgeMockMode) throw new Error('演示环境未生成学习成果'); const artifact = await knowledgeApi.createArtifact(base.value.id, type); artifacts.value.unshift(artifact); } catch (cause) { error.value = cause instanceof Error ? cause.message : '学习成果服务尚未接入'; } }
-function scrollChat() { nextTick(() => { const el = document.querySelector('.knowledge-chat-scroll'); if (el) el.scrollTop = el.scrollHeight; }); }
+import '../styles/workspace.css';
+const route=useRoute(),providers=useProviderStore(),id=computed(()=>String(route.params.knowledgeId));
+const base=ref<KnowledgeBase>(),docs=ref<KnowledgeDocument[]>([]),selected=ref<string[]>([]),current=ref<KnowledgeDocument>(),chunks=ref<Chunk[]>([]);
+const markdownPreview = ref(false);
+watch(() => current.value?.id, () => {
+  const file = current.value;
+  markdownPreview.value = !!file && (/^(md|markdown)$/i.test(file.fileType) || /^text\/markdown\b/i.test(file.mimeType));
+});
+const keyword=ref(''),status=ref(''),type=ref(''),error=ref(''),highlight=ref(''),page=ref(1),total=ref(0),position=ref(1),chunkTotal=ref(0);
+const settings=ref(false),hidden=ref(false),wide=ref(false),tab=ref('files'),left=ref(284),right=ref(344),busy=ref(false);
+const importer=ref<InstanceType<typeof KnowledgeImport>>();
+const check=ref<Awaited<ReturnType<typeof api.checkIndex>>>();
+const readingTimer = useReadingTimer();
+const taskTimer = useTaskTimer();
+const reading = computed(() => readingTimer?.active() ?? false);
+const mobileLayout = window.matchMedia('(max-width: 900px)');
+const mobilePreview = ref(mobileLayout.matches);
+const canRead = computed(() => !!base.value && !!current.value && chunks.value.length > 0 && !settings.value
+  && (mobilePreview.value ? tab.value === 'preview' : !wide.value));
+function toggleReading() {
+  if (reading.value) readingTimer?.stop();
+  else readingTimer?.start(() => canRead.value);
+}
+function previewLayoutChanged(event: MediaQueryListEvent) { mobilePreview.value = event.matches; }
+watch([canRead, mobilePreview, tab, hidden, wide, left, right, page, position, chunks, () => current.value?.id],
+  () => readingTimer?.stop(), { flush: 'sync' });
+const running=(d:KnowledgeDocument)=>!['CANCELLED','FAILED','READY','PARSED'].includes(d.status);
+let generation=0,previewGen=0,timer:number,debounce:number;
+function fail(e:unknown){error.value=e instanceof Error?e.message:'请求失败，请重试';}
+async function load(reset=false) {
+  if(reset) page.value=1;
+  const stamp=++generation;
+  try {
+    const [b,data]=await Promise.all([api.get(id.value),api.documents(id.value,{page:String(page.value),keyword:keyword.value,type:type.value,status:status.value})]);
+    if(stamp!==generation)return;
+    base.value=b;docs.value=data.items;total.value=data.total;
+    if(page.value>1&&!docs.value.length){page.value--;void load();return;}
+    const updated=docs.value.find(d=>d.id===current.value?.id);
+    if(updated && (updated.indexVersion!==current.value?.indexVersion || updated.chunkCount!==current.value?.chunkCount)) await preview(updated,1,'',false);
+    else if(updated) current.value=updated;
+    else if(!current.value&&docs.value[0]&&!route.query.doc) await preview(docs.value[0],1,'',false);
+  } catch(e){if(stamp===generation)fail(e);}
+}
+async function preview(file:KnowledgeDocument,p=1,mark='',activate=true){
+  const stamp=++previewGen;current.value=file;position.value=p;highlight.value=mark;chunks.value=[];chunkTotal.value=0;
+  if(activate) {tab.value='preview';wide.value=false;}
+  try {
+    const data=await api.chunks(file.id,p);if(stamp!==previewGen)return;
+    chunks.value=data.items;chunkTotal.value=data.total;
+    if(mark){await nextTick();const element=document.getElementById('kb-'+mark);if(element)element.scrollIntoView({block:'center'});else error.value='该引用已失效，资料可能已重新索引';}
+  } catch(e){if(stamp===previewGen) fail(e);}
+}
+async function locate(){
+  if(!route.query.doc)return;
+  try {
+    const file=await api.document(String(route.query.doc));if(file.knowledgeBaseId!==id.value)return;
+    await preview(file,Math.floor((Number(route.query.position)||0)/20)+1,String(route.query.chunk||''));
+  } catch(e){fail(e);}
+}
+watch(id,()=>{base.value=undefined;selected.value=[];current.value=undefined;error.value='';previewGen++;void load(true).then(locate);},{immediate:true});
+watch(()=>route.query,locate);
+watch([keyword,status,type],()=>{window.clearTimeout(debounce);debounce=window.setTimeout(()=>void load(true),200);});
+onMounted(()=>{mobileLayout.addEventListener('change', previewLayoutChanged);void providers.initialize();timer=window.setInterval(()=>{if(!document.hidden && (docs.value.some(running)||current.value&&running(current.value))) void load();},2600);});
+onUnmounted(()=>{readingTimer?.stop();mobileLayout.removeEventListener('change', previewLayoutChanged);window.clearInterval(timer);window.clearTimeout(debounce);generation++;previewGen++;});
+async function act(action:string,d:KnowledgeDocument){
+  if(busy.value)return;busy.value=true;error.value='';
+  try {
+    if(action==='scan'&&!confirm('将逐页发送 PDF（限 20 页）给视觉模型，替换原有分块并重建索引，可能按页收费。继续吗？'))return;
+    if(action==='check'){check.value=undefined;check.value=await api.checkIndex(d.id);return;}
+    if(action==='rename'){const name=prompt('资料名称',d.name)?.trim();if(name)await api.rename(d.id,name);}
+    else if(action==='download') {
+      const url=URL.createObjectURL(await api.download(d.id));const a=document.createElement('a');a.href=url;a.download=d.name.includes('.')?d.name:`${d.name}.${d.fileType}`;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),15000);return;
+    } else await api.action(d,action);
+    await load();
+  }catch(e){fail(e);}finally{busy.value=false;}
+}
+async function remove(ids:string[]){
+  if(busy.value||!confirm(`确定删除这 ${ids.length} 份资料及索引？`))return;
+  busy.value=true;error.value='';
+  try {for(const key of [...ids]){await api.removeDocument(key);selected.value=selected.value.filter(s=>s!==key);if(current.value?.id===key){previewGen++;current.value=undefined;chunks.value=[];}}}
+  catch(e){fail(e);} finally{busy.value=false;await load();}
+}
 </script>
-
 <template>
-  <div class="knowledge-detail-page">
-    <header class="knowledge-detail-header"><button type="button" class="knowledge-back" aria-label="返回知识库" @click="router.push('/knowledge')"><AppIcon name="arrow" :size="16" /></button><div v-if="base" class="knowledge-detail-title"><span class="knowledge-base-icon"><AppIcon name="book" :size="19" /></span><div><h2>{{ base.name }}</h2><small>{{ base.documentCount }} 份资料 · {{ base.readyDocumentCount }} 份已就绪</small></div></div><span v-else class="knowledge-detail-title">{{ loading ? '正在加载知识库…' : '知识库' }}</span><div class="knowledge-detail-actions"><span v-if="knowledgeMockMode" class="knowledge-demo">演示模式</span><button type="button" class="knowledge-icon-button" aria-label="学习工作室" @click="studioOpen = !studioOpen"><AppIcon name="layers" :size="17" /></button></div></header>
-    <div v-if="error" class="knowledge-alert detail-alert"><AppIcon name="info" :size="16" />{{ error }}<button type="button" @click="error = ''">关闭</button></div>
-    <div v-if="loading" class="knowledge-detail-loading">正在加载学习资料…</div>
-    <main v-else-if="base" class="knowledge-workspace" :class="{ 'sources-collapsed': sourcesCollapsed, 'studio-collapsed': !studioOpen }">
-      <aside class="knowledge-sources"><header><div><h3>学习资料</h3><span>{{ documents.length }} 份</span></div><button type="button" class="knowledge-icon-button" aria-label="折叠资料栏" @click="sourcesCollapsed = !sourcesCollapsed"><AppIcon name="panel-left" :size="16" /></button></header><button class="knowledge-add-source" type="button" @click="uploadsOpen = true"><AppIcon name="plus" :size="15" />添加资料</button><div class="knowledge-doc-toolbar"><div class="knowledge-search"><AppIcon name="search" :size="14" /><input v-model="query" placeholder="搜索资料" /></div><button type="button" :disabled="!readyDocuments.length" @click="selectedIds = selectedIds.length === readyDocuments.length ? [] : readyDocuments.map(document => document.id)">{{ selectedIds.length === readyDocuments.length && readyDocuments.length ? '取消全选' : '全选就绪' }}</button></div><div class="knowledge-doc-list"><article v-for="document in filteredDocuments" :key="document.id" class="knowledge-doc-item"><input type="checkbox" :checked="selectedIds.includes(document.id)" :disabled="document.status !== 'READY'" :aria-label="`选择 ${document.name}`" @change="toggleSelected(document.id)" /><span class="knowledge-doc-icon"><AppIcon :name="document.mimeType === 'application/pdf' ? 'file' : 'note'" :size="16" /></span><button class="knowledge-doc-copy" type="button" @click="openPreview(document)"><strong>{{ document.name }}</strong><small>{{ formatBytes(document.size) }} · {{ statusLabels[document.status] }}</small><span v-if="document.status === 'FAILED'" class="knowledge-doc-error">{{ document.errorMessage || '处理失败' }}</span><span v-if="document.status === 'UPLOADING'" class="knowledge-progress"><i :style="{ width: `${uploadProgress[document.name] ?? document.progress ?? 0}%` }"></i></span></button><button class="knowledge-icon-button doc-menu" type="button" :aria-label="`删除 ${document.name}`" @click="removeDocument(document)"><AppIcon name="ellipsis" :size="15" /></button></article><div v-if="!filteredDocuments.length" class="knowledge-doc-empty">{{ query ? '没有匹配的资料' : '添加资料后会显示在这里' }}</div></div></aside>
-      <section class="knowledge-chat-panel"><header class="knowledge-chat-header"><div class="knowledge-chat-model"><span class="model-health" :class="{ unavailable: !currentModel }"></span><select v-model="base.chatModelId" aria-label="聊天模型"><option value="">{{ currentModel?.displayName || '选择聊天模型' }}</option><option v-for="model in enabledChatModels" :key="model.id" :value="model.id">{{ model.displayName }}</option></select></div><span class="knowledge-chat-context">{{ selectedDocuments.length }} 份资料已选</span><button v-if="studioOpen" type="button" class="knowledge-icon-button studio-toggle" aria-label="折叠学习工作室" @click="studioOpen = false"><AppIcon name="panel-left" :size="16" /></button></header><div class="knowledge-chat-scroll" ref="chatScroll"><div v-if="!messages.length" class="knowledge-chat-welcome"><span class="knowledge-welcome-icon"><AppIcon name="book" :size="21" /></span><h3>{{ base.name }}</h3><p>今天想深入了解哪些知识？</p><small>基于你上传的学习资料，获得有来源依据的 AI 解答。</small><div class="knowledge-suggestions"><button v-for="item in suggestions" :key="item" type="button" @click="chooseSuggestion(item)">{{ item }}<AppIcon name="arrow" :size="14" /></button></div></div><div v-else class="knowledge-message-list"><article v-for="message in messages" :key="message.id" class="knowledge-message-row" :class="message.role"><div v-if="message.role === 'assistant'" class="knowledge-message-avatar"><AppIcon name="brain" :size="17" /></div><div class="knowledge-message-content"><p>{{ message.content }}</p><div v-if="message.citations.length" class="knowledge-citations"><strong>参考资料</strong><button v-for="(citation, index) in message.citations" :key="citation.id" type="button" @click="openPreview(documents.find(item => item.id === citation.documentId)!)">[{{ index + 1 }}] {{ citation.documentName }}<span>{{ citation.pageNumber ? `第 ${citation.pageNumber} 页` : citation.section || '文本位置' }}</span></button></div><div v-if="message.role === 'assistant'" class="knowledge-message-actions"><button type="button" title="复制回答" @click="navigator.clipboard?.writeText(message.content)"><AppIcon name="copy" :size="15" /></button><button type="button" title="保存为学习笔记" disabled><AppIcon name="note" :size="15" /></button></div></div></article></div></div><footer class="knowledge-composer"><div v-if="retrieval && !selectedDocuments.length" class="knowledge-retrieval-hint"><AppIcon name="info" :size="14" />请选择资料后才能进行有来源依据的问答</div><div class="knowledge-chat-input"><textarea v-model="question" rows="1" placeholder="询问当前知识库中的资料…" @keydown.enter.exact.prevent="sendQuestion" @keydown.enter.shift.exact.stop @compositionstart="($event.target as HTMLTextAreaElement).dataset.composing = 'true'" @compositionend="($event.target as HTMLTextAreaElement).dataset.composing = 'false'" /><button type="button" class="knowledge-send" :disabled="busy || !question.trim()" aria-label="发送问题" @click="sendQuestion"><AppIcon name="arrow-up" :size="17" /></button></div><div class="knowledge-composer-tools"><label><input v-model="retrieval" type="checkbox" />知识库检索</label><span>{{ selectedDocuments.length }} 份资料</span><span v-if="!currentModel" class="model-warning">暂无可用聊天模型</span></div></footer></section>
-      <aside v-if="studioOpen" class="knowledge-studio"><header><h3>学习工作室</h3><button type="button" class="knowledge-icon-button" aria-label="折叠学习工作室" @click="studioOpen = false"><AppIcon name="close" :size="16" /></button></header><div class="knowledge-studio-actions"><button type="button" @click="createArtifact('summary')"><AppIcon name="file" :size="17" /><span><strong>知识点总结</strong><small>提炼核心概念与重点</small></span><AppIcon name="arrow" :size="14" /></button><button type="button" @click="createArtifact('quiz')"><AppIcon name="brain" :size="17" /><span><strong>智能出题</strong><small>生成资料相关练习题</small></span><AppIcon name="arrow" :size="14" /></button><button type="button" disabled title="思维导图服务尚未接入"><AppIcon name="layers" :size="17" /><span><strong>思维导图</strong><small>待接入</small></span></button><button type="button" disabled title="学习卡片服务尚未接入"><AppIcon name="note" :size="17" /><span><strong>学习卡片</strong><small>待接入</small></span></button><button type="button" disabled title="复习计划服务尚未接入"><AppIcon name="clock" :size="17" /><span><strong>复习计划</strong><small>待接入</small></span></button></div><div class="knowledge-artifacts"><h4>学习成果</h4><article v-for="artifact in artifacts" :key="artifact.id"><span><AppIcon :name="artifact.type === 'quiz' ? 'brain' : 'file'" :size="15" /></span><div><strong>{{ artifact.name }}</strong><small>{{ artifact.status === 'READY' ? '已完成' : artifact.status === 'FAILED' ? '生成失败' : '处理中' }}</small></div></article><p v-if="!artifacts.length">生成的成果会显示在这里。</p></div><div class="knowledge-studio-footnote">学习成果需要后端生成服务支持</div></aside>
-    </main>
-    <div v-else class="knowledge-detail-error"><AppIcon name="info" :size="22" /><h3>无法打开知识库</h3><button class="knowledge-ghost" type="button" @click="router.push('/knowledge')">返回知识库列表</button></div>
-    <Teleport to="body"><div v-if="uploadsOpen" class="knowledge-modal-backdrop" @click.self="uploadsOpen = false"><section class="knowledge-dialog upload-dialog" role="dialog" aria-modal="true" aria-labelledby="upload-title"><header><div><p class="knowledge-eyebrow">SOURCE DOCUMENTS</p><h2 id="upload-title">添加学习资料</h2></div><button class="knowledge-icon-button" type="button" aria-label="关闭" @click="uploadsOpen = false"><AppIcon name="close" /></button></header><div class="knowledge-dialog-body"><div class="knowledge-dropzone" :class="{ active: dragOver }" @dragover.prevent="dragOver = true" @dragleave.prevent="dragOver = false" @drop.prevent="dragOver = false; selectFiles($event.dataTransfer?.files || [])"><AppIcon name="upload" :size="22" /><strong>拖放文件到这里</strong><span>支持 PDF、TXT、Markdown，单个文件最大 50 MB</span><button class="knowledge-ghost" type="button" @click="fileInput?.click()">选择文件</button><input ref="fileInput" type="file" accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" multiple hidden @change="selectFiles(($event.target as HTMLInputElement).files || []); ($event.target as HTMLInputElement).value = ''" /></div><div v-if="Object.keys(uploadProgress).length" class="knowledge-upload-progress"><div v-for="(progress, name) in uploadProgress" :key="name"><span>{{ name }}</span><progress :value="progress" max="100"></progress><small>{{ progress ? `${progress}%` : '正在上传' }}</small></div></div><p v-if="knowledgeMockMode" class="knowledge-form-note"><AppIcon name="info" :size="14" />演示模式中的资料不会真实解析或建立向量索引。</p></div><footer><button class="knowledge-ghost" type="button" @click="uploadsOpen = false">关闭</button><button class="knowledge-primary" type="button" :disabled="busy" @click="fileInput?.click()">{{ busy ? '上传中…' : '继续添加' }}</button></footer></section></div><div v-if="preview" class="knowledge-modal-backdrop" @click.self="preview = null"><section class="knowledge-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="preview-title"><header><div><p class="knowledge-eyebrow">DOCUMENT PREVIEW</p><h2 id="preview-title">{{ preview.name }}</h2></div><button class="knowledge-icon-button" type="button" aria-label="关闭预览" @click="preview = null"><AppIcon name="close" /></button></header><iframe v-if="previewUrl" :src="previewUrl" title="PDF 文档预览"></iframe><div v-else class="knowledge-preview-empty"><AppIcon name="file" :size="24" /><p>{{ previewText || (preview.status === 'READY' ? '后端尚未提供文档预览接口。' : `文档${statusLabels[preview.status]}，完成后可预览。`) }}</p><button v-if="preview.status === 'FAILED'" class="knowledge-ghost" type="button" @click="reprocess(preview)">重新解析</button></div></section></div></Teleport>
+  <div class="knowledge-detail-page" @dragover.prevent @drop.prevent="!settings&&importer?.drop($event)">
+    <header class="knowledge-detail-header"><RouterLink class="knowledge-back" to="/knowledge" aria-label="返回知识库"><AppIcon name="arrow"/></RouterLink>
+      <div class="knowledge-detail-title"><h2>{{base?.name||'知识库'}}</h2><small v-if="base">{{base.readyDocumentCount}} / {{base.documentCount}} 已索引</small></div>
+      <button class="knowledge-icon-button" aria-label="刷新" @click="error='';load()"><AppIcon name="refresh"/></button>
+      <button class="knowledge-icon-button" aria-label="知识库设置" @click="settings=true"><AppIcon name="settings"/></button>
+    </header>
+    <div v-if="error" role="alert" class="knowledge-alert">{{error}}<button @click="error='';load()">重试</button></div>
+    <template v-if="base">
+      <div class="kb-nav"><div class="kb-desktop"><button @click="hidden=!hidden">{{hidden?'展开':'收起'}}资料</button><input type="range" min="235" max="385" aria-label="资料栏宽度" v-model.number="left"/>
+        <input type="range" min="285" max="530" aria-label="助手栏宽度" v-model.number="right"/><button @click="wide=!wide">{{wide?'还原布局':'展开助手'}}</button></div>
+        <div class="kb-mobile"><button v-for="(name,key) in {files:'学习资料',preview:'内容预览',chat:'知识助手'}" :key="key" :class="{chosen:tab===key}" @click="tab=key">{{name}}</button></div>
+      </div>
+      <div class="kb-space" :class="[tab,{hiddenFiles:hidden,wide}]" :style="{'--kb-left':hidden?'0px':left+'px','--kb-right':wide?'minmax(0,1fr)':right+'px'}">
+        <aside class="kb-files">
+          <div class="kb-row"><strong>学习资料 · {{total}}</strong><button v-if="selected.length" @click="remove(selected)">删除所选 ({{selected.length}})</button></div>
+          <p v-if="!base.embeddingModelId">解析后可用关键词检索。语义检索需先<button @click="settings=true">选择 Embedding</button> 或 <RouterLink to="/providers">配置模型</RouterLink></p>
+          <KnowledgeImport :key="base.id" ref="importer" :base="base" :paused="settings||hidden" @change="load(true)"/>
+          <input type="search" placeholder="搜索资料" v-model="keyword"/>
+          <div class="kb-row"><input placeholder="格式，如 pdf" v-model.trim="type" aria-label="格式"/><select v-model="status" aria-label="状态"><option value="">全部状态</option><option v-for="(v,s) in labels" :key="s" :value="s">{{v}}</option></select></div>
+          <button v-if="selected.length" @click="selected=[]">清除选择，使用全库</button>
+          <article v-for="d in docs" :key="d.id" class="kb-file" :class="{chosen:current?.id===d.id}">
+            <input type="checkbox" :value="d.id" v-model="selected" :aria-label="'选择 '+d.name"/>
+            <button @click="preview(d)">{{d.name}}<small>{{labels[d.status]}} · {{formatBytes(d.size)}}</small><progress v-if="running(d)" :value="d.progress" max="100"/></button>
+          </article><p v-if="!docs.length">暂无符合条件的资料</p>
+          <nav v-if="total>30" class="kb-pager"><button :disabled="page===1" @click="page--;load()">上一页</button>{{page}}<button :disabled="page*30>=total" @click="page++;load()">下一页</button></nav>
+        </aside>
+        <section class="kb-preview">
+          <template v-if="current">
+            <small>{{current.fileType.toUpperCase()}} · {{formatDate(current.updatedAt)}} · {{labels[current.status]}}</small><h2>{{current.name}}</h2>
+            <div class="kb-row"><button @click="act('download',current)">下载</button><button @click="act('rename',current)">重命名</button>
+              <button v-if="running(current)" @click="act('cancel',current)">取消任务</button>
+              <template v-else><button @click="act('reparse',current)">重新解析</button><button @click="act('reindex',current)">重新索引</button>
+                <button v-if="current.fileType==='pdf'" @click="act('scan',current)">扫描件识别</button></template>
+              <button v-if="current.status==='READY'" :disabled="busy" @click="act('check',current)">检查索引</button>
+              <button @click="remove([current.id])">删除</button></div>
+            <p v-if="check && check.indexVersion===current.indexVersion" role="status">{{check.consistent?'索引数量一致':'索引数量异常，请重建'}} · 预计 {{check.expected}} / 分块 {{check.stored}} / 向量 {{check.vectors}}</p>
+            <p v-if="current.notice">{{current.notice}}</p><p v-if="current.errorMessage" role="alert">{{current.errorMessage}} <button @click="act('retry',current)">重试</button></p>
+            <LearningPoints :key="current.id + ':' + current.indexVersion" kind="document" :id="current.id" />
+            <div class="kb-row">
+              <small>原文分块 · {{chunkTotal}} 段 {{current.dimension?` · ${current.dimension} 维`:''}}</small>
+              <button v-if="chunks.length" type="button" class="kb-preview-toggle" @click="markdownPreview=!markdownPreview">
+                {{ markdownPreview ? '查看原文' : 'Markdown 预览' }}
+              </button>
+              <small v-if="taskTimer?.activeId()" role="status">有效学习计时中，阅读时长计入当前任务</small>
+              <button v-else-if="readingTimer && canRead" type="button" data-learning-control :aria-pressed="reading"
+                title="仅在原文预览保持前台聚焦时计时，最长 15 分钟" @click="toggleReading">
+                {{ reading ? '结束阅读计时' : '开始阅读计时' }}
+              </button>
+            </div>
+            <article v-for="c in chunks" :id="'kb-'+c.id" :key="c.id" :class="{highlight:highlight===c.id}">
+              <small>#{{c.chunkIndex+1}} {{c.pageNumber?`· 第 ${c.pageNumber} 页`:''}} {{markdownPreview ? c.section?.replace(/^#{1,6}\s+/, '') : c.section}} {{c.tokenCount!=null?`· ${c.tokenCount} 词元`:''}}</small>
+              <MarkdownRenderer v-if="markdownPreview" :content="c.content" math />
+              <p v-else>{{c.content}}</p>
+            </article>
+            <nav v-if="chunkTotal>20" class="kb-pager"><button :disabled="position===1" @click="preview(current,position-1)">上一页</button>{{position}} / {{Math.ceil(chunkTotal/20)}}<button :disabled="position*20>=chunkTotal" @click="preview(current,position+1)">下一页</button></nav>
+          </template>
+          <div v-else class="knowledge-empty"><AppIcon name="book" :size="32"/><h3>在这里阅读原文</h3><p>选择资料预览分块，或点击回答中的来源定位依据。</p></div>
+        </section>
+        <aside class="kb-assistant"><KnowledgeAssistant :key="base.id" :base="base" :selected="selected"/></aside>
+      </div>
+      <KnowledgeSettings v-if="settings" :base="base" @close="settings=false" @saved="settings=false;load()"/>
+    </template><p v-else-if="!error">正在加载资料…</p>
   </div>
 </template>

@@ -1,12 +1,13 @@
 import { nextTick, onUnmounted, ref, watch, type Ref } from 'vue';
+import { hasModalOverlay } from '@/shared/directives/overlay';
 
-/** Shared focus containment/restoration for notification dialogs and the bell popover. */
+/** Keyboard navigation for the notification bell popover. */
 export function useNotificationDialog(open: Ref<boolean>, close: () => void) {
   const panel = ref<HTMLElement | null>(null);
   let previous: HTMLElement | null = null;
   const selector = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]';
   function onKey(event: KeyboardEvent) {
-    if (!open.value) return;
+    if (!open.value || hasModalOverlay() || event.defaultPrevented) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
     if (event.key !== 'Tab') return;
     const nodes = Array.from(panel.value?.querySelectorAll<HTMLElement>(selector) || []).filter(el => el.getClientRects().length);

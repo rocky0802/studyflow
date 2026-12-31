@@ -8,18 +8,29 @@ import { errorText } from './useProfileUi';
 export function useProfile() {
   const user = useUserStore();
   const statistics = ref<UserStatistics | null>(null);
-  const loading = ref(false); const error = ref(''); const statisticsError = ref('');
-  let version = 0;
+  const loading = ref(!profileDemoMode); const error = ref('');
+  const statisticsLoading = ref(!profileDemoMode); const statisticsError = ref('');
+  let version = 0; let statsVersion = 0;
   async function load() {
-    const request = ++version; loading.value = true; error.value = ''; statisticsError.value = '';
-    if (profileDemoMode) { loading.value = false; return; }
-    const results = await Promise.allSettled([profileApi.me(), profileApi.statistics()]);
-    if (request !== version) return;
-    if (results[0].status === 'fulfilled') user.updateProfile(results[0].value); else error.value = errorText(results[0].reason);
-    if (results[1].status === 'fulfilled') statistics.value = results[1].value; else statisticsError.value = errorText(results[1].reason);
-    loading.value = false;
+    if (profileDemoMode) return;
+    const request = ++version; const identity = user.profile.id;
+    const current = () => request === version && (identity === user.profile.id || !identity);
+    loading.value = true; error.value = '';
+    try { const profile = await profileApi.me(); if (current()) user.updateProfile(profile); }
+    catch (e) { if (current()) error.value = errorText(e); }
+    finally { if (request === version) loading.value = false; }
   }
-  return { user, statistics, loading, error, statisticsError, load, dispose: () => { version++; } };
+  async function loadStatistics() {
+    if (profileDemoMode) return;
+    const request = ++statsVersion; const identity = user.profile.id;
+    const current = () => request === statsVersion && (identity === user.profile.id || !identity);
+    statisticsLoading.value = true; statisticsError.value = ''; statistics.value = null;
+    try { const result = await profileApi.statistics(); if (current()) statistics.value = result; }
+    catch (e) { if (current()) statisticsError.value = errorText(e); }
+    finally { if (request === statsVersion) statisticsLoading.value = false; }
+  }
+  return { user, statistics, loading, error, statisticsLoading, statisticsError, load, loadStatistics,
+    dispose: () => { version++; statsVersion++; } };
 }
 
 export function useProfileEditor() {
@@ -32,8 +43,10 @@ export function useProfileEditor() {
     if (Array.from(name).length < 2 || Array.from(name).length > 20 || /[\p{Cc}\p{Cf}]/u.test(name)) { error.value = '用户名需要为 2～20 个字符，不能包含控制字符。'; return false; }
     if (Array.from(bio).length > 200) { error.value = '个人简介不能超过 200 个字符。'; return false; }
     saving.value = true; error.value = '';
+    const identity = user.profile.id;
     try {
       const value = profileDemoMode ? await preview.saveProfile(user.profile, { username: name, bio }) : await profileApi.update({ username: name, bio });
+      if (identity !== user.profile.id) return false;
       user.updateProfile(value, !profileDemoMode); return true;
     } catch (e) { error.value = errorText(e); return false; }
     finally { saving.value = false; }

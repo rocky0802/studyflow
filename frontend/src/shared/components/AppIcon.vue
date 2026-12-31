@@ -25,6 +25,7 @@ type IconName =
   | 'logout'
   | 'user'
   | 'globe'
+  | 'wand'
   | 'lock'
   | 'info'
   | 'download'
@@ -35,7 +36,7 @@ type IconName =
   | 'database'
   | 'ellipsis' | 'pencil' | 'pin' | 'pin-off' | 'close' | 'panel-left' | 'arrow-up'
   | 'brain' | 'eye' | 'wrench' | 'zap' | 'paperclip' | 'map-pin'
-  | 'cloud' | 'cloud-sun' | 'cloud-moon' | 'rain' | 'snow' | 'copy' | 'list' | 'mail' | 'lock-keyhole' | 'eye-off';
+  | 'cloud' | 'cloud-sun' | 'cloud-moon' | 'rain' | 'snow' | 'copy' | 'list' | 'mail' | 'inbox' | 'send' | 'flag' | 'lock-keyhole' | 'eye-off';
 
 withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 18 });
 </script>
@@ -65,6 +66,7 @@ withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 18 });
     <template v-else-if="name === 'play'"><path d="m9 6 8 6-8 6z" /></template>
     <template v-else-if="name === 'logout'"><path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9" /></template>
     <template v-else-if="name === 'user'"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></template>
+    <template v-else-if="name === 'wand'"><path d="m3 18 12-12 3 3L6 21H3zM12 9l3 3M5 3v5M2.5 5.5h5M19 14v5M16.5 16.5h5M20 2v3M18.5 3.5h3"/></template>
     <template v-else-if="name === 'globe'"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></template>
     <template v-else-if="name === 'lock'"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3" /></template>
     <template v-else-if="name === 'info'"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></template>
@@ -107,6 +109,9 @@ withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 18 });
     <template v-else-if="name === 'copy'"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></template>
     <template v-else-if="name === 'list'"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></template>
     <template v-else-if="name === 'mail'"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></template>
+    <template v-else-if="name === 'inbox'"><path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l2 3h4l2-3h5" /></template>
+    <template v-else-if="name === 'send'"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13" /></template>
+    <template v-else-if="name === 'flag'"><path d="M5 22V4" /><path class="app-icon-flag-shape" d="M5 4c5-4 9 4 15 0v10c-6 4-10-4-15 0" /></template>
     <template v-else-if="name === 'lock-keyhole'"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3" /></template>
     <template v-else-if="name === 'eye-off'"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.3A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.7 17.7 0 0 1-3.1 4.1M6.6 6.6C3.8 8.5 2 12 2 12s3.5 7 10 7a10.8 10.8 0 0 0 2.1-.2" /></template>
   </svg>

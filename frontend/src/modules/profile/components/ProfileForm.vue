@@ -16,10 +16,17 @@ const busy = computed(() => saving.value || avatarBusy.value);
 const count = computed(() => Array.from(bio.value ?? '').length);
 watch(dirty, value => emit('dirty', value), { immediate: true }); watch(busy, value => emit('busy', value));
 function reset() { username.value = user.profile.username; bio.value = user.profile.bio || ''; error.value = ''; avatar.value?.clear(); }
-async function cancel() { if (!dirty.value || await ui.confirm({ title: '放弃本次修改？', message: '尚未保存的资料和头像预览会被清除。', confirmText: '放弃修改' })) reset(); }
-async function submit() { if (await save(username.value, bio.value)) { username.value = user.profile.username; ui.notify(profileDemoMode ? '资料已保存到当前预览，尚未同步至服务器' : '个人资料已更新'); } }
-function focusUsername() { document.getElementById('pf-username')?.focus(); }
-defineExpose({ focusUsername });
+async function cancel() {
+  if (busy.value) return;
+  if (dirty.value && !await ui.confirm({ title: '放弃本次修改？', message: '尚未保存的资料和头像预览会被清除。', confirmText: '放弃修改' })) return;
+  reset();
+}
+async function submit() {
+  if (busy.value || !formDirty.value || !await save(username.value, bio.value)) return;
+  username.value = user.profile.username;
+  bio.value = user.profile.bio || '';
+  ui.notify(profileDemoMode ? '资料已保存到当前预览，尚未同步至服务器' : '个人资料已更新');
+}
 </script>
 <template><section class="pf-card pf-form-card"><header class="pf-section-header"><div><h3>基本资料</h3><p>管理你的个人信息，让 StudyFlow 更了解你。</p></div><span class="pf-section-icon"><AppIcon name="user" :size="19" /></span></header>
   <form novalidate :aria-busy="busy" @submit.prevent="submit"><fieldset :disabled="busy" class="pf-fieldset"><div class="pf-form-row"><div class="pf-row-label">个人头像<span>为你的学习空间增添个性</span></div><AvatarUploader ref="avatar" @dirty="avatarDirty = $event" @busy="avatarBusy = $event" /></div>

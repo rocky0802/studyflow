@@ -1,7 +1,7 @@
 import { computed, onUnmounted, ref } from 'vue';
 
 export type Conversation = { id: string; title: string; group: '今天' | '昨天' | '最近七天' | '更早'; pinned?: boolean; modelConfigId?: string; activeJobId?: string };
-export type ChatMessage = { id: number | string; role: 'user' | 'assistant'; text: string; model?: string; status?: string; reasoning?: string; error?: string };
+export type ChatMessage = import('@/modules/knowledge/types/knowledge.types').KnowledgeMessage & import('../api/chat.api').ReasoningInfo & { id: number | string; role: 'user' | 'assistant'; text: string; model?: string; status?: string; reasoning?: string; error?: string; learningProfileApplied?: boolean; memoryNotice?:string; imageTaskId?: string; messageType?: 'TEXT'|'IMAGE'|'FILE'|'ERROR'; attachments?:import('../api/attachments.api').Attachment[]; phase?:string; agentSequence?:number; webSources?:import('../api/chat.api').WebSource[]; webSearchNotice?:string; searchResultCount?:number };
 
 // Local demo adapter. Keep UI independent of persistence and future streaming API.
 export function useDemoChatConversations() {
@@ -83,5 +83,5 @@ export function useDemoChatConversations() {
     }, 650));
   }
   onUnmounted(() => { timers.forEach(timer => window.clearTimeout(timer)); });
-  return { error: ref(''), loading: ref(false), demoMode: true, ready, reload: () => {}, selectConversation, saveConversationModel: (_id: string) => {}, regenerate: (_id?: string) => {}, editMessage: (_id: string | number, _content: string, _model?: string) => {}, conversations, currentId, current, messages, draft, search, groups, isSending, createConversation, deleteConversation, renameConversation, togglePin, sendDemo, stopGeneration };
+  return { reading:ref(false),hasEarlier:ref(false),loadEarlier:async()=>{},acceptImage:async()=>{},error: ref(''),listError:ref(''),messageError:ref(''), loading: ref(false), demoMode: true, ready, reload: () => {}, selectConversation, saveConversationModel: (_id: string) => {}, regenerate: (_id?: string) => {}, editMessage: (_id: string | number, _content: string, _model?: string) => {}, conversations, currentId, current, messages, draft, search, groups, isSending, createConversation, deleteConversation, renameConversation, togglePin, sendDemo, stopGeneration };
 }

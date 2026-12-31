@@ -9,6 +9,7 @@
     "typecheck": "vue-tsc -b --pretty false",
     "test:notifications": "node --test tests/notifications.test.mjs",
     "test:profile": "node --test tests/profile.test.mjs",
+    "test:location": "node --test tests/location.test.mjs tests/chat-contracts.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

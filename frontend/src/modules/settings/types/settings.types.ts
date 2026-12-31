@@ -1,9 +1,9 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type Language = 'zh-CN' | 'en-US';
 export type SendShortcut = 'enter' | 'ctrl-enter';
-export type TeachingStyle = 'direct' | 'socratic' | 'step-by-step';
+export type TeachingStyle = 'direct' | 'socratic' | 'step-by-step' | 'adaptive' | 'case-based';
 export type SummaryDetail = 'brief' | 'balanced' | 'detailed';
-export type KnowledgeFormat = 'outline' | 'markdown' | 'qa';
+export type KnowledgeFormat = 'outline' | 'structured-notes' | 'table' | 'qa';
 
 export interface AppearanceSettings {
   typographyVersion: number;
@@ -23,12 +23,11 @@ export interface ModelPreferences {
   rerank: string;
   asr: string;
   ocr: string;
-  summary: string;
-  bot: string;
-  scheduler: string;
+  image: string;
 }
 
 export interface ChatSettings {
+  revision: number;
   sendShortcut: SendShortcut;
   streaming: boolean;
   autoTitle: boolean;
@@ -39,12 +38,16 @@ export interface ChatSettings {
   showTokens: boolean;
   showLatency: boolean;
   systemPrompt: string;
-  temperature: number;
-  topP: number;
-  contextStrategy: 'balanced' | 'recent' | 'full';
+  temperature: number | null;
+  topP: number | null;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
+  contextStrategy: 'balanced' | 'recent' | 'full' | 'smart';
 }
 
 export interface LearningSettings {
+  revision: number;
+  timezone: string;
   dailyGoalMinutes: number;
   teachingStyle: TeachingStyle;
   summaryDetail: SummaryDetail;
@@ -53,23 +56,6 @@ export interface LearningSettings {
   autoKnowledgePoints: boolean;
   autoReviewSuggestions: boolean;
   memoryConsent: boolean;
-}
-
-export interface NotificationSettings {
-  inApp: boolean;
-  browser: boolean;
-  qqBot: boolean;
-  taskReminder: boolean;
-  taskSuccess: boolean;
-  taskFailure: boolean;
-  knowledgeReady: boolean;
-  recordingReady: boolean;
-  ocrReady: boolean;
-  modelError: boolean;
-  sound: boolean;
-  doNotDisturb: boolean;
-  dndStart: string;
-  dndEnd: string;
 }
 
 export interface GeneralSettings {
@@ -87,7 +73,6 @@ export interface AppSettings {
   modelPreferences: ModelPreferences;
   chat: ChatSettings;
   learning: LearningSettings;
-  notifications: NotificationSettings;
   weather: WeatherSettings;
 }
 
@@ -95,4 +80,10 @@ export interface WeatherSettings {
   enabled: boolean;
   city: string;
   unit: 'celsius' | 'fahrenheit';
+  countryCode: string;
+  province: string;
+  cityCode: string;
+  timezone: string;
+  source: '' | import('@/modules/location/types/location.types').LocationSource;
+  locationUpdatedAt: string;
 }

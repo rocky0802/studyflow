@@ -16,7 +16,10 @@ export function useLogin() {
   const showPassword = ref(false);
   const isLoading = ref(false);
   const errorMessage = ref('');
-  const successMessage = ref('');
+  const change = router.currentRoute.value.query.change;
+  const successMessage = ref(change === 'password' ? '密码已更新，请使用新密码登录。'
+    : change === 'email' ? '登录邮箱已更新，请使用新邮箱登录。'
+    : change === 'deletion' ? '注销申请已提交，账号已停用，等待处理。' : '');
 
   async function submit() {
     if (isLoading.value) return;
@@ -34,6 +37,7 @@ export function useLogin() {
       localStorage.setItem(storageKeys.accessToken, credentials.token);
       useUserStore().authenticate(credentials);
       useLearningProfileStore().reset();
+      settings.clearLocation();
       if (credentials.refreshToken) {
         localStorage.setItem(storageKeys.refreshToken, credentials.refreshToken);
       } else {

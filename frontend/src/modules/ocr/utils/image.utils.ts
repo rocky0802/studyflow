@@ -1,5 +1,5 @@
 import type { OcrImageEdit } from '../types/ocr.types';
-export const imageLimits = { maxFileSize: 20 * 1024 * 1024, maxPixels: 32_000_000, maxDimension: 16384, maxBatchSize: 20 };
+export const imageLimits = { maxFileSize: 20 * 1024 * 1024, maxPixels: 16_000_000, maxDimension: 16384, maxBatchSize: 10 };
 export const imageAccept = 'image/jpeg,image/png,image/webp';
 export async function imageSignature(file: Blob): Promise<string | undefined> {
   const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
@@ -40,7 +40,7 @@ export async function validateImage(file: File, limits = imageLimits) {
   finally { bitmap.close(); }
 }
 function checkDimensions(width: number, height: number, limits: typeof imageLimits) {
-  if (width * height > limits.maxPixels || Math.max(width, height) > limits.maxDimension) throw new Error('图片像素过大，请压缩至 3200 万像素以内后重试。');
+  if (width * height > limits.maxPixels || Math.max(width, height) > limits.maxDimension) throw new Error(`图片像素过大，请压缩至 ${limits.maxPixels / 10000} 万像素、单边 ${limits.maxDimension} 像素以内。`);
 }
 export async function editedImage(file: File, edit: OcrImageEdit): Promise<File> {
   if (!edit.rotation && !edit.crop) return file;

@@ -2,6 +2,8 @@
 
 现有 Spring Boot 3.3.5 / Java 17 / Spring MVC / JDBC 工程，包含邮箱认证、天气预留接口、AI 模型管理和持久化智能对话。接口、SSE 事件与完整调用示例见 [AI 与聊天 API 文档](docs/ai-chat-api.md)，新增/修改文件见 [交付清单](docs/ai-chat-changes.md)。
 
+邮件收发 API、安全配置和本地 HTTP、内网 HTTP、公网 HTTPS 部署说明见 [邮件收发接口与部署](docs/mail-api.md)。
+
 ## 启动与联调
 
 需要 JDK 17+、Maven 和可访问的 MySQL 8。默认连接 `192.168.1.211:3306/studyflow`。本机数据库连接参数统一放在 `backend/.env`，该文件由 Spring Boot 启动配置自动导入并已加入忽略规则。复制 `.env.example` 后填写 `DB_PASSWORD`，不要把真实密码写入源码或提交到仓库。已有用户表不删除、不清空；没有引入新的认证系统或重构 weather。
@@ -18,6 +20,8 @@ cd backend
 mvn spring-boot:run
 ```
 
+邮件 API 接受 HTTP 或 HTTPS 请求，不限制客户端来自本机、内网或公网地址。邮箱 API 仍要求有效的 StudyFlow 登录令牌。
+
 首次生成主密钥可使用 PowerShell 的 `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`，将结果保存到安全配置中，不要写入代码或文档。
 
 ```powershell
@@ -28,7 +32,7 @@ npm run dev
 
 在登录后进入模型服务，添加供应商、填写 Base URL 和密钥，手动添加或发现/选择导入模型，编辑模型可启用/停用并设置默认聊天模型。点击单模型测试验证推理权限，然后进入 AI 对话页选择模型并发送。历史会话、重命名、置顶、消息与模型选择保存到后端；停止、重新生成、编辑用户消息均调用真实接口。
 
-前端默认使用真实 AI 接口。仅为独立界面测试保留 `VITE_AI_MODE=demo` 的旧聊天 Mock Adapter，显式标明演示且不调用上游。模型配置页始终使用后端，不把完整 API Key 存入 localStorage。退出登录清理模型状态并取消页面中的生成连接。通知中心仍按其独立的 VITE_NOTIFICATION_MODE 配置运行，不属于本次后端接口范围。
+前端默认使用真实 AI 接口。仅为独立界面测试保留 `VITE_AI_MODE=demo` 的旧聊天 Mock Adapter，显式标明演示且不调用上游。模型配置页始终使用后端，不把完整 API Key 存入 localStorage。退出登录清理模型状态并取消页面中的生成连接。统一通知服务使用 V19 增量迁移，详见[消息中心说明](../frontend/docs/notification-center.md)。
 
 ## 数据表
 
@@ -51,15 +55,19 @@ npm run dev
 - `PROFILE_STORAGE_DIRECTORY` 头像和导出相关的持久化目录，默认 `./data`
 - `SMTP_HOST`、`SMTP_PORT`、`SMTP_USERNAME`、`SMTP_PASSWORD`、`SMTP_FROM` 邮箱验证服务配置
 
-未配置 SMTP 时，邮箱验证接口返回明确的 `503 EMAIL_DELIVERY_UNCONFIGURED`，不会伪造发送成功。QQ/微信绑定继续等待可信平台回调接口，当前返回 `501 QQ_BINDING_UNAVAILABLE`。
+未配置 SMTP 时，邮箱验证接口返回明确的 `503 EMAIL_DELIVERY_UNCONFIGURED`，不会伪造发送成功。个人 QQ 绑定流程见下文。
 
 ### QQ Bot 联调
 
-Flyway `V4__qq_bot_module.sql` 创建机器人、连接配置、能力、消息和日志表。前端默认调用真实 `/api/bots` 接口，只有显式设置 `VITE_QQ_BOT_MOCK=true` 才使用演示数据。
+Flyway `V4__qq_bot_module.sql` 创建机器人、连接配置、能力、消息和日志表。管理页面调用真实 `/api/bots` 接口。MySQL 环境下，后端启动后会尝试恢复期望状态为 `RUNNING` 的 QQ 官方机器人。在线状态以当前网关连接、就绪事件和心跳为准，不以数据库历史状态为准。
+
+1. 在 QQ Bot 页面确认已有官方机器人在线并已开启私聊。沙箱环境请使用开放平台允许的测试账号。
+2. 点击“绑定我的 QQ”。只有一个可用机器人时会自动选中；否则选择要绑定的机器人。用本人 QQ 在五分钟内私聊该机器人，发送完整绑定指令，不要发到群里。重新申请或重启后端后，旧指令失效。
+3. 页面自动刷新为已绑定后，可在通知偏好中启用 QQ Bot 推送。绑定不授予主动消息权限，发送仍受官方权限、频率和时效限制。官方接口接受请求不代表最终送达。
 
 OneBot 11 的 HTTP API 连接测试地址为 `POST /api/bots/{botId}/test-connection`。将 OneBot 的事件上报地址配置为 `POST /api/bots/{botId}/webhook/onebot`，并在机器人连接配置中设置 Access Token。Webhook 会校验 Bearer Token，去重消息，遵守私聊、群聊和 @ 配置，调用绑定的 StudyFlow CHAT 模型，再通过 `send_private_msg` 或 `send_group_msg` 发送 JSON 回复。
 
-出于 SSRF 防护，机器人地址默认拒绝 localhost、回环、私网、链路本地和云元数据地址。部署在同机或局域网的 OneBot 服务需要在后端环境变量 `BOT_ALLOWED_ENDPOINTS` 中填写明确的主机或 `host:port`，例如 `127.0.0.1:5700`。QQ 官方机器人适配器、知识库检索、身份绑定、学习笔记和提醒尚未接入，相关请求会返回明确错误或保持未实现状态。
+出于 SSRF 防护，机器人地址默认拒绝 localhost、回环、私网、链路本地和云元数据地址。部署在同机或局域网的 OneBot 服务需要在后端环境变量 `BOT_ALLOWED_ENDPOINTS` 中填写明确的主机或 `host:port`，例如 `127.0.0.1:5700`。
 
 新增表统一 utf8mb4，按用户、服务商、会话和更新时间建立索引。服务商删除级联删除其模型，模型外键 SET NULL，历史消息中的 model_name 不变。parent_message_id 和 head_message_id 通过服务层约束在同一会话，避免循环外键阻塞事务。脚本不包含 DROP TABLE，不修改已有用户数据。未来结构变更应采用正式迁移，本次 CREATE IF NOT EXISTS 用于新增模块初始化。
 

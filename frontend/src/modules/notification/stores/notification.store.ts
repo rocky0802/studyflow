@@ -1,7 +1,10 @@
 import { computed, reactive, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { createNotificationApi, notificationDemoMode } from '../api/notification.api';
-import { createNotificationPolling } from '../services/notification-stream';
+import { storageKeys } from '@/shared/constants/storageKeys';
+import { notificationRequest as apiRequest, checkTransport } from '../api/transport';
+import { createNotificationApi } from '../api/notification.api';
+import { connectNotifications, onlineAlerts, type Connection } from '../services/notification-stream';
+import type { Preferences, Channels } from '../types/notification.types';
 import type { Notification, NotificationApi, NotificationFilters, NotificationQuery, NotificationSummary } from '../types/notification.types';
 
 export const useNotificationStore = defineStore('studyflow-notifications', () => {
@@ -20,23 +23,127 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
   const detailOpen = ref(false);
   const selectedIds = ref<string[]>([]);
   const selectionMode = ref(false);
-  const filters = reactive<NotificationFilters>({ type: '', read: 'all', keyword: '' });
+  const filters = reactive<NotificationFilters>({ type: '', level:'', read: 'all', keyword: '' });
   const pagination = reactive({ page: 1, pageSize: 10, total: 0 });
   const totalPages = computed(() => Math.max(1, Math.ceil(pagination.total / pagination.pageSize)));
   const unreadCount = computed(() => summary.unreadCount);
   const readCount = computed(() => summary.readCount);
   const totalCount = computed(() => summary.totalCount);
   let owner = '';
+  let rejectedToken = '';
   let api: NotificationApi | undefined;
   let epoch = 0;
   let fetchSequence = 0;
   let detailSequence = 0;
   let pending: { key: string; promise: Promise<void> } | undefined;
-  const pollMs = Number(import.meta.env.VITE_NOTIFICATION_POLL_INTERVAL || 0);
-  const transport = createNotificationPolling(pollMs);
+  const preferences=ref<Preferences|null>(null), channels=ref<Channels|null>(null);
+  const settingsLoading = ref(false);
+  const connection=ref<Connection>('closed'), saving=ref(false), settingsError=ref(''), channelError=ref('');
+  const timezone=computed(()=>preferences.value?.timezone || 'Asia/Shanghai');
+  let stream: ReturnType<typeof connectNotifications> | undefined, alerts: ReturnType<typeof onlineAlerts> | undefined;
+  let resync: ReturnType<typeof setTimeout> | undefined;
+  let settingsRequest: Promise<void> | undefined;
+  let refreshPending = false;
+  let settingsOwner = '';
+  let settingsEpoch = 0;
+
+  function resetPreferences(token = '') {
+    settingsEpoch++;
+    settingsOwner = token;
+    settingsRequest = undefined;
+    settingsLoading.value = saving.value = refreshPending = false;
+    preferences.value = channels.value = null;
+    settingsError.value = channelError.value = '';
+  }
+
+  function openPreferences() {
+    const token = localStorage.getItem(storageKeys.accessToken) || '';
+    if (owner && token !== owner) resetInbox();
+    if (token !== settingsOwner) resetPreferences(token);
+    if (!token) {
+      settingsError.value = '登录状态已失效，请重新登录。';
+      return;
+    }
+    return loadPreferences();
+  }
+
+  function checkPreferences(value: Preferences) {
+    if (typeof value?.inApp !== 'boolean' || !value.events || !value.labels) {
+      throw new Error('通知设置数据不完整，请重新加载。');
+    }
+    return value;
+  }
+
+  async function readPreferences(token: string) {
+    return checkPreferences(await apiRequest<Preferences>('/notification-preferences', { signal: AbortSignal.timeout(8000) }, token));
+  }
+
+  function loadPreferences(): Promise<void> {
+    if (!settingsOwner || saving.value) return Promise.resolve();
+    if (settingsRequest) return settingsRequest;
+    settingsLoading.value = true;
+    settingsError.value = '';
+    const request = readPreferences(settingsOwner)
+      .then(result => {
+        if (settingsRequest === request) preferences.value = result;
+      })
+      .catch(e => {
+        if (settingsRequest !== request) return;
+        if (e?.status === 401 || e?.status === 403) {
+          preferences.value = channels.value = null;
+          settingsEpoch++;
+        }
+        settingsError.value = (e instanceof Error && e.message) || '通知设置读取失败，请重试。';
+        console.error('[通知设置] GET /notification-preferences', settingsError.value);
+      })
+      .finally(() => {
+        if (settingsRequest === request) finishSettingsRequest();
+      });
+    settingsRequest = request;
+    return request;
+  }
+
+  function finishSettingsRequest() {
+    settingsRequest = undefined;
+    settingsLoading.value = false;
+    if (refreshPending) {
+      refreshPending = false;
+      void loadPreferences();
+    }
+  }
+
+  async function loadChannels() {
+    if(!settingsOwner) return;
+    const scope=settingsEpoch;channelError.value='';
+    try {
+      const result=await apiRequest<Channels>('/notification-channels/status',{signal:AbortSignal.timeout(8000)},settingsOwner);
+      if(!Array.isArray(result?.accounts)||!Array.isArray(result.bots)) throw new Error('通知渠道数据不完整，请重试。');
+      if(scope===settingsEpoch) channels.value=result;
+    } catch(e) { if(scope===settingsEpoch) channelError.value=(e as Error).message; }
+  }
+  async function savePreferences(patch?:Partial<Preferences>) {
+    if(!settingsOwner||saving.value) return;
+    const scope=settingsEpoch; settingsRequest=undefined; settingsLoading.value=false; saving.value=true;settingsError.value='';
+    try {
+      const saved=await apiRequest<Preferences>(patch?'/notification-preferences':'/notification-preferences/reset',
+        patch?{method:'PUT',body:JSON.stringify(patch)}:{method:'POST'},settingsOwner);
+      if(scope!==settingsEpoch) return;
+      preferences.value=checkPreferences(saved);notice.value=patch?'通知设置已保存':'已恢复默认通知设置';
+    } catch(e) { if(scope===settingsEpoch) settingsError.value=(e as Error).message; }
+    finally {
+      if(scope===settingsEpoch) {
+        saving.value=false;
+        finishSettingsRequest();
+      }
+    }
+  }
+  function syncSoon() {
+    clearTimeout(resync);
+    resync=setTimeout(()=>{ if(busy.value) syncSoon();else void fetchNotifications(true); },180);
+  }
 
   function query(): NotificationQuery {
-    return { page: pagination.page, pageSize: pagination.pageSize, type: filters.type, keyword: filters.keyword, read: filters.read === 'all' ? undefined : filters.read === 'read' };
+    return { page: pagination.page, pageSize: pagination.pageSize, type: filters.type, level:filters.level, keyword: filters.keyword, read: filters.read === 'all' ? undefined : filters.read === 'read' };
   }
 
   async function fetchNotifications(force = false): Promise<void> {
@@ -75,21 +182,61 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
   }
 
   async function initialize(token: string) {
-    if (!token) { resetNotificationState(); return; }
+    if (!token) { rejectedToken = ''; resetNotificationState(); return; }
     if (owner !== token) {
-      resetNotificationState();
+      resetInbox();
+      if (settingsOwner !== token) resetPreferences(token);
+      try { checkTransport(); } catch(e) { error.value=settingsError.value=(e as Error).message;return; }
+      if (token === rejectedToken) {
+        error.value='通知连接未通过身份验证，请重新登录。';
+        void loadPreferences();
+        return;
+      }
+      rejectedToken = '';
       owner = token;
       api = createNotificationApi(token);
+      if(typeof document!=='undefined') {
+        void loadPreferences();
+        alerts=onlineAlerts(()=>preferences.value);
+        let connected = false;
+        stream=connectNotifications(token,(name,data)=>{
+          if(owner!==token) return;
+          if(name==='notification.created') alerts?.alert(data);
+          // Share the initial read, but reconcile changes received during a read or save.
+          if (name === 'notification.preferences' || (name === 'ready' && connected)) {
+            if (settingsRequest || saving.value) refreshPending = true;
+            else void loadPreferences();
+          }
+          if (name === 'ready') connected = true;
+          if(name==='notification.deleted'&&detailOpen.value) closeDetail();
+          syncSoon();
+        },state=>{
+          if(owner!==token) return;
+          connection.value=state;
+          if(state==='closed') {
+            rejectedToken=token;
+            resetInbox();
+            // The stream can be blocked independently. Verify access with the settings API.
+            if (settingsOwner === token) void loadPreferences();
+            error.value='通知连接未通过身份验证，请重新登录。';
+          }
+        });
+      }
     }
     if (!initialized.value) await fetchNotifications();
-    if (owner === token && !notificationDemoMode && Number.isFinite(pollMs) && pollMs > 0) transport.start(() => { if (!loading.value && !busy.value) void fetchNotifications(); });
   }
 
   function resetNotificationState() {
+    resetPreferences();
+    resetInbox();
+  }
+
+  function resetInbox() {
     epoch++;
     fetchSequence++;
     detailSequence++;
-    transport.stop();
+    stream?.stop();stream=undefined;alerts?.close();alerts=undefined;clearTimeout(resync);
+    connection.value='closed';
     owner = '';
     api = undefined;
     pending = undefined;
@@ -97,7 +244,7 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
     recentNotifications.value = [];
     Object.assign(summary, { totalCount: 0, unreadCount: 0, readCount: 0 });
     Object.assign(pagination, { page: 1, pageSize: 10, total: 0 });
-    Object.assign(filters, { type: '', read: 'all', keyword: '' });
+    Object.assign(filters, { type: '',level:'', read: 'all', keyword: '' });
     selectedIds.value = [];
     selectionMode.value = false;
     initialized.value = loading.value = busy.value = detailOpen.value = detailLoading.value = false;
@@ -119,7 +266,7 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
       if (scope !== epoch) return false;
       await fetchNotifications(true);
       if (scope !== epoch) return false;
-      notice.value = `${notificationDemoMode ? '演示：' : ''}${message}${error.value ? '；列表同步失败，请刷新重试。' : ''}`;
+      notice.value = `${message}${error.value ? '；列表同步失败，请刷新重试。' : ''}`;
       return true;
     } catch (cause) {
       if (scope === epoch) {
@@ -133,9 +280,16 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
     }
   }
 
+  function syncReadDetail() {
+    const item = detail.value;
+    if (!item) return;
+    item.read = true;
+    item.readAt = notifications.value.find(n => n.id === item.id)?.readAt
+      ?? recentNotifications.value.find(n => n.id === item.id)?.readAt;
+  }
   async function markAsRead(id: string) {
     const ok = await mutate(client => client.markRead(id, true), '已标记为已读');
-    if (ok && detail.value?.id === id) { detail.value.read = true; detail.value.readAt = new Date().toISOString(); }
+    if (ok && detail.value?.id === id) syncReadDetail();
     return ok;
   }
   async function markAsUnread(id: string) {
@@ -145,7 +299,7 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
   }
   async function markAllAsRead() {
     const ok = await mutate(client => client.markAllRead(), '全部消息已标记为已读');
-    if (ok && detail.value) { detail.value.read = true; detail.value.readAt = new Date().toISOString(); }
+    if (ok) syncReadDetail();
     return ok;
   }
   async function deleteNotification(id: string) {
@@ -159,12 +313,21 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
     const ok = await mutate(client => client.batchRead(ids), `${ids.length} 条消息已标记为已读`);
     if (ok) {
       selectedIds.value = [];
-      if (detail.value && ids.includes(detail.value.id)) { detail.value.read = true; detail.value.readAt = new Date().toISOString(); }
+      if (detail.value && ids.includes(detail.value.id)) syncReadDetail();
     }
     return ok;
   }
-  async function batchDeleteNotifications() {
-    const ids = [...selectedIds.value];
+  async function batchMarkAsUnread() {
+    const ids=[...selectedIds.value];
+    if(ids.length && await mutate(client=>client.batchUnread(ids),'所选消息已标记为未读')) {
+      selectedIds.value=[];
+      if (detail.value && ids.includes(detail.value.id)) { detail.value.read = false; detail.value.readAt = undefined; }
+    }
+  }
+  async function clearMessages(all:boolean) {
+    if(await mutate(client=>client.clear(all),all?'已删除全部消息':'已删除已读消息')) { exitSelection();closeDetail(); }
+  }
+  async function batchDeleteNotifications(ids = [...selectedIds.value]) {
     if (!ids.length) return false;
     const ok = await mutate(client => client.batchDelete(ids), `${ids.length} 条消息已删除`);
     if (ok) { selectedIds.value = []; if (detail.value && ids.includes(detail.value.id)) closeDetail(); }
@@ -177,7 +340,7 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
     selectedIds.value = [];
     await fetchNotifications();
   }
-  function clearFilters() { return setFilters({ type: '', read: 'all', keyword: '' }); }
+  function clearFilters() { return setFilters({ type: '', level:'',read: 'all', keyword: '' }); }
   async function setPage(page: number) {
     pagination.page = Math.min(totalPages.value, Math.max(1, page));
     selectedIds.value = [];
@@ -211,7 +374,8 @@ export const useNotificationStore = defineStore('studyflow-notifications', () =>
 
   // Reconcile the full summary so readCount and totalCount cannot drift from the badge.
   function fetchUnreadCount() { return fetchNotifications(); }
-  function refreshNotifications() { return fetchNotifications(true); }
+  function refreshNotifications() { stream?.wake(); return fetchNotifications(true); }
 
-  return { notifications, recentNotifications, unreadCount, readCount, totalCount, loading, initialized, busy, error, actionError, notice, pagination, filters, selectedIds, selectionMode, totalPages, detail, detailOpen, detailLoading, detailError, demoMode: notificationDemoMode, initialize, resetNotificationState, fetchNotifications, fetchUnreadCount, refreshNotifications, markAsRead, markAsUnread, markAllAsRead, deleteNotification, batchMarkAsRead, batchDeleteNotifications, setFilters, clearFilters, setPage, toggleSelection, exitSelection, openDetail, closeDetail };
+  return { preferences,channels,connection,saving,settingsLoading,settingsError,channelError,timezone,openPreferences,loadPreferences,loadChannels,savePreferences,batchMarkAsUnread,clearMessages,
+    notifications, recentNotifications, unreadCount, readCount, totalCount, loading, initialized, busy, error, actionError, notice, pagination, filters, selectedIds, selectionMode, totalPages, detail, detailOpen, detailLoading, detailError, initialize, resetNotificationState, fetchNotifications, fetchUnreadCount, refreshNotifications, markAsRead, markAsUnread, markAllAsRead, deleteNotification, batchMarkAsRead, batchDeleteNotifications, setFilters, clearFilters, setPage, toggleSelection, exitSelection, openDetail, closeDetail };
 });

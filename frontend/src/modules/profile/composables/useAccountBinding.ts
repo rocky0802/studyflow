@@ -1,6 +1,6 @@
-import { onBeforeUnmount, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { profileApi, profileDemoMode, requireProfileBackend } from '../api/profile.api';
-import type { AccountBinding, BindingCode } from '../types/profile.types';
+import type { AccountBinding, BindingCode, BindingBot } from '../types/profile.types';
 import { errorText, useProfileUi } from './useProfileUi';
 export function useAccountBinding() {
   const ui = useProfileUi(); const bindings = ref<AccountBinding[]>([]); const error = ref(''); const loading = ref(false);
@@ -15,6 +15,8 @@ export function useAccountBinding() {
 export function useQQBinding(onBound: (binding: AccountBinding) => void) {
   const code = ref<BindingCode | null>(null); const remaining = ref(0); const error = ref(''); const busy = ref(false); const checking = ref(false);
   let timer: ReturnType<typeof setTimeout> | undefined; let disposed = false; let ticks = 0;
+  const bots = ref<BindingBot[]>([]); const selected = ref('');
+  let deadline = 0;
   function stop() { clearTimeout(timer); }
   async function refresh() {
     if (checking.value || disposed) return;
@@ -25,15 +27,35 @@ export function useQQBinding(onBound: (binding: AccountBinding) => void) {
   }
   function tick() {
     stop(); if (!code.value || disposed) return;
-    remaining.value = Math.max(0, Math.ceil((Date.parse(code.value.expiresAt) - Date.now()) / 1000));
-    if (!remaining.value) return;
-    timer = setTimeout(async () => { ticks++; if (ticks % 5 === 0 && !error.value) { const bound = await refresh(); if (bound) return; } tick(); }, 1000);
+    remaining.value = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    if (!remaining.value) { void refresh(); return; }
+    timer = setTimeout(async () => { ticks++; if (ticks % 5 === 0 && await refresh()) return; tick(); }, 1000);
+  }
+  async function loadBots() {
+    if (busy.value || disposed) return;
+    busy.value = true; error.value = ''; selected.value = ''; bots.value = [];
+    try {
+      requireProfileBackend();
+      bots.value = await profileApi.qqBots();
+      const eligible = bots.value.filter(b => b.available);
+      if (!bots.value.length) error.value = '本账号没有 QQ 官方机器人。';
+      if (eligible.length === 1) selected.value = eligible[0].botId;
+    } catch (e) { error.value = errorText(e); } finally { busy.value = false; }
+    if (selected.value && !disposed) await generate();
   }
   async function generate() {
+    if (!selected.value) return;
     if (busy.value) return; busy.value = true; error.value = ''; stop(); code.value = null;
-    try { requireProfileBackend(); const result = await profileApi.qqCode(); if (!Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt) <= Date.now() || !result.code || !result.command) throw new Error('服务器返回的绑定码无效，请重新申请。'); if (!disposed) { code.value = result; tick(); } }
+    try {
+      requireProfileBackend();
+      const start = performance.now(); const result = await profileApi.qqCode(selected.value);
+      deadline = start + (Date.parse(result.expiresAt) - Date.parse(result.serverNow));
+      if (!Number.isFinite(deadline) || deadline <= performance.now() || !result.code || !result.command || result.botId !== selected.value) throw new Error('服务器返回的绑定码无效，请重新申请。');
+      if (!disposed) { code.value = result; ticks = 0; tick(); }
+    }
     catch (e) { if (!disposed) error.value = errorText(e); } finally { busy.value = false; }
   }
   onBeforeUnmount(() => { disposed = true; stop(); code.value = null; });
-  return { code, remaining, error, busy, checking, generate, refresh };
+  onMounted(loadBots);
+  return { code, remaining, error, busy, checking, generate, refresh, bots, selected, loadBots };
 }

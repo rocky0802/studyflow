@@ -61,7 +61,7 @@ public class AuthService {
   }
 
   @Transactional(noRollbackFor = ApiException.class)
-  public LoginView login(String email, String password, HttpServletRequest request) {
+  public LoginView login(String email, String password, HttpServletRequest request, String deviceId) {
     String normalizedEmail = normalizeEmail(email);
     UserAccount candidate = users.byEmail(normalizedEmail).orElse(null);
     String hash = candidate == null || candidate.passwordHash() == null ? dummyPasswordHash : candidate.passwordHash();
@@ -78,8 +78,9 @@ public class AuthService {
       throw new ApiException(401, "INVALID_CREDENTIALS", "邮箱或密码错误");
     }
     users.markLogin(locked.id());
-    String token = sessions.issue(locked.id(), request);
+    String token = sessions.issue(locked.id(), request, deviceId);
     security.login(locked.id(), true, SessionService.deviceName(request), request.getRemoteAddr());
+    com.studyflow.logging.Trace.bind("userId",locked.id());
     return new LoginView(token, UserProfileView.from(users.require(locked.id())));
   }
 
@@ -87,6 +88,7 @@ public class AuthService {
   public void changePassword(SessionService.SessionIdentity session, String current, String next) {
     AccountValidation.newPassword(next);
     if (current.equals(next)) throw ApiException.invalid("新密码不能与当前密码相同");
+    security.limit(session.userId(), "PASSWORD_CHANGE", 5, java.time.Duration.ofMinutes(15));
     UserAccount user = users.lock(session.userId());
     if (!sessions.active(session)) throw SessionService.unauthorized();
     verifyPassword(user, current);

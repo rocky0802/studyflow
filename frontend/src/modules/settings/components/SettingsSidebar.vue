@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/shared/components/AppIcon.vue';
-type IconName = 'settings' | 'sun' | 'layers' | 'message' | 'book' | 'bell' | 'file' | 'user' | 'lock' | 'info';
+type IconName = 'settings' | 'sun' | 'layers' | 'message' | 'globe' | 'book' | 'bell' | 'file' | 'user' | 'lock' | 'info';
 defineProps<{ active: string; items: Array<{ id: string; label: string; icon: IconName }> }>();
 const emit = defineEmits<{ select: [id: string] }>();
 </script>

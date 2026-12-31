@@ -15,8 +15,9 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': {
-          target: env.VITE_BACKEND_URL || 'http://localhost:8080',
-          changeOrigin: true
+          target: env.VITE_BACKEND_URL || 'http://127.0.0.1:8080',
+          // Keep same-origin browser writes same-origin for Spring's CORS check.
+          changeOrigin: false
         }
       }
     }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppIcon from '@/shared/components/AppIcon.vue';
@@ -12,19 +12,22 @@ import NotificationFeedback from '@/modules/notification/components/Notification
 import { badgeCount } from '@/modules/notification/utils/notification.utils';
 import { useProviderStore } from '@/modules/provider/stores/provider.store';
 import { useUserStore } from '@/modules/auth/stores/user.store';
-import { useLearningProfileStore } from '@/modules/profile/composables/useLearningProfile';
+import { clearSession } from '@/modules/auth/composables/clearSession';
 import { useRecordingStore } from '@/modules/recording/stores/recording.store';
+import { useLearningSession } from '@/modules/dashboard/composables/useLearningSession';
+import { logoutSession } from '@/modules/auth/api/auth.api';
 import './main-layout.css';
 import '@/modules/notification/styles/notification.css';
 
-type IconName = 'grid' | 'message' | 'book' | 'mic' | 'scan' | 'note' | 'bot' | 'clock' | 'bell' | 'layers' | 'settings';
+type IconName = 'grid' | 'check' | 'message' | 'book' | 'mic' | 'scan' | 'note' | 'bot' | 'clock' | 'bell' | 'layers' | 'settings' | 'mail';
 type NavigationItem = { label: string; path: string; icon: IconName };
 type NavigationGroup = { label: string; items: NavigationItem[] };
 
 const groups: NavigationGroup[] = [
-  { label: '学习空间', items: [{ label: '学习工作台', path: '/dashboard', icon: 'grid' }, { label: 'AI 智能对话', path: '/chat', icon: 'message' }, { label: '个人知识库', path: '/knowledge', icon: 'book' }] },
+  { label: '学习空间', items: [{ label: '学习工作台', path: '/dashboard', icon: 'grid' }, { label: '学习任务', path: '/learning', icon: 'check' }, { label: 'AI 智能对话', path: '/chat', icon: 'message' }, { label: '个人知识库', path: '/knowledge', icon: 'book' }] },
   { label: 'AI 学习工具', items: [{ label: '智能录音', path: '/recording', icon: 'mic' }, { label: 'OCR 识别', path: '/ocr', icon: 'scan' }, { label: '学习笔记', path: '/notes', icon: 'note' }] },
-  { label: '自动化助手', items: [{ label: 'QQ Bot', path: '/bot', icon: 'bot' }, { label: '定时任务', path: '/scheduler', icon: 'clock' }, { label: '消息通知', path: '/notifications', icon: 'bell' }] },
+  { label: '自动化助手', items: [{ label: 'QQ Bot', path: '/bot', icon: 'bot' }, { label: '定时任务', path: '/scheduler', icon: 'clock' }] },
+  { label: '消息与通信', items: [{ label: '消息中心', path: '/notifications', icon: 'bell' }, { label: '邮件收发', path: '/mail', icon: 'mail' }] },
   { label: '系统管理', items: [{ label: '模型服务', path: '/providers', icon: 'layers' }, { label: '系统设置', path: '/settings', icon: 'settings' }] }
 ];
 
@@ -40,9 +43,12 @@ const notificationStore = useNotificationStore();
 const providerStore = useProviderStore();
 void providerStore.initialize();
 void notificationStore.initialize(localStorage.getItem(storageKeys.accessToken) || '');
+void settingsStore.syncUserLocation().catch(() => {});
 const searchQuery = ref('');
 const userStore = useUserStore();
 const recordingStore = useRecordingStore();
+const signingOut = ref(false);
+const stopLearningSession = useLearningSession(recordingStore, () => !signingOut.value);
 if (route.name !== 'profile') void userStore.initialize();
 const { displayName, initials } = storeToRefs(userStore);
 const pageTitle = computed(() => String(route.meta.title || '学习工作台'));
@@ -62,36 +68,53 @@ function toggleTheme() {
 }
 
 async function logout() {
-  if (recordingStore.isLive) {
-    if (!window.confirm('当前录音仍在进行。停止并保存录音后退出登录？')) return;
-    await recordingStore.stop();
+  if (signingOut.value) return;
+  if (recordingStore.status === 'saving') { window.alert('正在保存音频，请等待完成后再退出登录。'); return; }
+  if (recordingStore.isLive
+    && !window.confirm('当前录音仍在进行。停止并保存录音后退出登录？')) return;
+  signingOut.value = true;
+  const token = localStorage.getItem(storageKeys.accessToken);
+  try {
+    if (recordingStore.isLive) await recordingStore.stop();
+    if (recordingStore.isLive || recordingStore.recovery || recordingStore.uploading.size) {
+      window.alert('录音正在启动、同步或尚未保存。请先返回录音工作台处理，再退出登录。');
+      return;
+    }
+    if (await router.push({ path: '/login', query: { logout: '1', reauth: '1' } })) return;
+    stopLearningSession();
+    if (token === localStorage.getItem(storageKeys.accessToken)) clearSession();
+    if (token) {
+      try { await logoutSession(token); }
+      catch { window.alert('已退出本地登录，但未能确认服务器撤销会话。请重新登录后检查登录设备。'); }
+    }
+  } finally {
+    signingOut.value = false;
   }
-  if (route.name === 'profile') { void router.push({ path: '/login', query: { logout: '1', reauth: '1' } }).then(result => { if (!result) clearSession(); }); return; }
-  clearSession();
-  void router.push('/login');
-}
-
-function clearSession() {
-  userStore.reset();
-  useLearningProfileStore().reset();
-  providerStore.reset();
-  notificationStore.resetNotificationState();
-  localStorage.removeItem(storageKeys.accessToken);
-  localStorage.removeItem(storageKeys.refreshToken);
-  sessionStorage.removeItem(storageKeys.userDisplayName);
-  sessionStorage.removeItem('studyflow.user.email');
-  sessionStorage.removeItem('studyflow.user.id');
 }
 
 function closeOnEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape') mobileOpen.value = false;
+  if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog:modal')) mobileOpen.value = false;
+}
+
+function syncLocationSession(event: StorageEvent) {
+  if (event.key !== storageKeys.accessToken && event.key !== null) return;
+  void notificationStore.initialize(localStorage.getItem(storageKeys.accessToken) || '');
+  settingsStore.clearLocation();
+  void settingsStore.syncUserLocation().catch(() => {});
 }
 
 onMounted(() => {
   window.addEventListener('keydown', closeOnEscape);
+  window.addEventListener('storage', syncLocationSession);
 });
 
-onUnmounted(() => { window.removeEventListener('keydown', closeOnEscape); notificationStore.resetNotificationState(); providerStore.reset(); });
+// Dispose shared stores before a replacement layout starts its own requests.
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', closeOnEscape);
+  window.removeEventListener('storage', syncLocationSession);
+  notificationStore.resetNotificationState();
+  providerStore.reset();
+});
 </script>
 
 <template>

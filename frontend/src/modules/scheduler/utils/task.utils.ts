@@ -1,4 +1,5 @@
 import type { ExecutionStatus, TaskDraft, TaskStatus, TaskType, ScheduledTask } from '../types/scheduler.types';
+import { BUSINESS_TIME_ZONE, businessDate, formatBusinessTime } from '@/shared/utils/businessTime';
 export const taskTypes = {
   reminder: { label: '普通提醒', icon: 'bell', description: '把重要的事，交给一个准时的提醒。' },
   ai: { label: 'AI 自动执行', icon: 'zap', description: '定时运行 Prompt，整理你的学习成果。' },
@@ -12,10 +13,10 @@ export const executionStatuses: Record<ExecutionStatus, string> = { pending: '�
 export const channelLabels = { inApp: '站内消息', qqBot: 'QQ Bot', email: '邮件通知' };
 export const triggerLabels = { scheduled: '定时触发', manual: '手动触发', retry: '失败重试' };
 export const scheduleLabels = { once: '仅执行一次', interval: '固定间隔', daily: '每天', weekly: '每周', monthly: '每月', cron: '自定义 Cron' };
-export function localDate(date = new Date()): string { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
+export function localDate(date = new Date()): string { return businessDate(date); }
 export function createTaskDraft(): TaskDraft {
-  const date = new Date(); date.setMinutes(date.getMinutes() + 30);
-  return { name: '', description: '', type: 'reminder', enabled: true, reminderTitle: '', reminderContent: '', modelConfigId: '', prompt: '', systemPrompt: '', maxTokens: 2048, temperature: 0.7, outputFormat: 'markdown', reviewTopic: '', learningContent: '', reviewGoal: '', questionCount: 5, reviewMethod: 'questions', knowledgeId: '', documentId: '', instruction: '', outputRequirements: '', botId: '', recipient: '', message: '', scheduleType: 'daily', cronExpression: '0 0 8 * * *', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai', onceAt: `${localDate(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`, time: '08:00', weekdays: [1, 2, 3, 4, 5], monthDay: 1, interval: 1, intervalUnit: 'hours', startDate: localDate(), endDate: '', expiresAt: '', maxRuns: null, notificationChannels: ['inApp'], notificationCondition: 'always', timeoutSeconds: 120, retryCount: 0, retryIntervalSeconds: 60, allowConcurrent: false, misfirePolicy: 'skip' };
+  const date = new Date(Date.now() + 30 * 60_000);
+  return { name: '', description: '', type: 'reminder', enabled: true, reminderTitle: '', reminderContent: '', modelConfigId: '', prompt: '', systemPrompt: '', maxTokens: 2048, temperature: 0.7, outputFormat: 'markdown', reviewTopic: '', learningContent: '', reviewGoal: '', questionCount: 5, reviewMethod: 'questions', knowledgeId: '', documentId: '', instruction: '', outputRequirements: '', botId: '', recipient: '', message: '', scheduleType: 'daily', cronExpression: '0 0 8 * * *', timezone: BUSINESS_TIME_ZONE, onceAt: formatBusinessTime(date,'short').replace(' ', 'T'), time: '08:00', weekdays: [1, 2, 3, 4, 5], monthDay: 1, interval: 1, intervalUnit: 'hours', startDate: localDate(), endDate: '', expiresAt: '', maxRuns: null, notificationChannels: ['inApp'], notificationCondition: 'always', timeoutSeconds: 120, retryCount: 0, retryIntervalSeconds: 60, allowConcurrent: false, misfirePolicy: 'skip' };
 }
 export function scheduleDescription(task: TaskDraft): string {
   const unit = { minutes: '分钟', hours: '小时', days: '天' };
@@ -28,10 +29,8 @@ export function scheduleDescription(task: TaskDraft): string {
     case 'cron': return task.cronExpression;
   }
 }
-export function formatTaskTime(value?: string | null, timezone?: string): string {
-  if (!value) return '—';
-  const date = new Date(value); if (Number.isNaN(date.getTime())) return '时间无效';
-  return new Intl.DateTimeFormat('zh-CN', { timeZone: timezone, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+export function formatTaskTime(value?: string | null): string {
+  return formatBusinessTime(value, 'short');
 }
 export function executionDuration(value: number | null) { return value == null ? '—' : value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(1)} s`; }
 export function unavailableTaskReason(type: TaskType) { return type === 'knowledge' ? '知识库与文档接口尚未接入' : type === 'bot' ? 'QQ Bot 与接收对象接口尚未接入' : type === 'custom' ? '自定义执行器尚未接入' : ''; }

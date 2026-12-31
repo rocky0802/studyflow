@@ -1,24 +1,31 @@
 package com.studyflow.weather;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import com.studyflow.common.ApiResponse;
+import com.studyflow.common.security.CurrentUser;
+import com.studyflow.weather.service.WeatherService;
+import com.studyflow.weather.vo.CurrentWeatherVO;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
-/** Reserved integration point. Never presents demo weather as live observations. */
 @RestController
 @RequestMapping("/api/weather")
 @CrossOrigin(origins = "${studyflow.frontend-url}")
 public class WeatherController {
+  private final WeatherService weather;
+  private final CurrentUser current;
+
+  public WeatherController(WeatherService weather, CurrentUser current) {
+    this.weather = weather;
+    this.current = current;
+  }
+
   @GetMapping("/current")
-  public ResponseEntity<Map<String, Object>> current() {
-    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
-        "success", false,
-        "code", "WEATHER_NOT_CONFIGURED",
-        "message", "天气服务暂未配置"));
+  public ApiResponse<CurrentWeatherVO> current(HttpServletRequest request,
+      @RequestParam(defaultValue = "celsius") String unit) {
+    return ApiResponse.ok(weather.current(current.require(request), unit));
   }
 }

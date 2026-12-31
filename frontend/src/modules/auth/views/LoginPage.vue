@@ -12,6 +12,7 @@ const settings = useSettingsStore();
 const isDark = computed(() => settings.resolvedTheme === 'dark');
 const locale = ref<Locale>(localStorage.getItem('studyflow.locale') === 'en' ? 'en' : 'zh');
 const isEnglish = computed(() => locale.value === 'en');
+const recovery = ref(false);
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search);
@@ -49,9 +50,10 @@ function toggleLocale() {
           </div>
         </header>
         <main class="login-content">
-          <h2 id="login-title">{{ isEnglish ? 'Welcome back' : '欢迎回来' }}</h2>
-          <p class="auth-subtitle">{{ isEnglish ? 'Sign in to continue learning efficiently.' : '登录你的账号，继续高效学习。' }}</p>
-          <LoginForm :locale="locale" />
+          <h2 id="login-title">{{ recovery ? (isEnglish ? 'Reset password' : '找回密码') : (isEnglish ? 'Welcome back' : '欢迎回来') }}</h2>
+          <p v-if="recovery" class="auth-subtitle">{{ isEnglish ? 'Use the verified email on your account.' : '请使用已在个人中心验证的登录邮箱。' }}</p>
+          <p v-else class="auth-subtitle">{{ isEnglish ? 'Sign in to continue learning efficiently.' : '登录你的账号，继续高效学习。' }}</p>
+          <LoginForm :locale="locale" @recovery="recovery = $event" />
         </main>
       </div>
     </section>

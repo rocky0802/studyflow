@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatBusinessTime } from '@/shared/utils/businessTime';
 import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useUserStore } from '@/modules/auth/stores/user.store';
@@ -7,7 +8,7 @@ import { greetingForHour } from '../utils/greeting';
 
 const now = useLocalClock();
 const { displayName: nickname } = storeToRefs(useUserStore());
-const greeting = computed(() => greetingForHour(now.value.getHours()));
+const greeting = computed(() => greetingForHour(Number(formatBusinessTime(now.value,'time').slice(0,2))));
 </script>
 <template>
   <div class="welcome-greeting">

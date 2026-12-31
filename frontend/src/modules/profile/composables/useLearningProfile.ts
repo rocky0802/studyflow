@@ -8,17 +8,8 @@ import { errorText } from './useProfileUi';
 export const useLearningProfileStore = defineStore('studyflow-learning-profile', () => {
   const profile = ref<LearningProfile>(emptyLearningProfile());
   const loaded = ref(false); const generation = ref(0);
-  // Explicit opt-in and an allowlist: no school, email, user ID or account bindings.
-  // API mode uses server authorization as well. Callers must send only what a task needs.
-  const tutoringContext = computed(() => !profileDemoMode && profile.value.personalizationEnabled ? {
-    learningDirections: profile.value.learningDirections, learningGoals: profile.value.learningGoals,
-    knowledgeLevel: profile.value.knowledgeLevel, learningStyles: profile.value.learningStyles,
-    answerDetail: profile.value.answerDetail, practicalExamples: profile.value.practicalExamples,
-    codeExamples: profile.value.codeExamples, reviewQuestions: profile.value.reviewQuestions,
-    adaptiveDifficulty: profile.value.adaptiveDifficulty
-  } : null);
   function reset() { generation.value++; profile.value = emptyLearningProfile(); loaded.value = false; }
-  return { profile, loaded, generation, tutoringContext, reset };
+  return { profile, loaded, generation, reset };
 });
 
 export function useLearningProfile() {
@@ -28,8 +19,9 @@ export function useLearningProfile() {
   const ready = computed(() => store.loaded);
   function reset() { Object.assign(form, structuredClone(toRaw(store.profile))); baseline.value = JSON.stringify(form); error.value = ''; }
   async function load() {
-    if (store.loaded) return;
-    loading.value = true; error.value = ''; const generation = store.generation;
+    if (loading.value || saving.value || (profileDemoMode && store.loaded)) return;
+    store.loaded = false;
+    loading.value = true; error.value = ''; const generation = ++store.generation;
     try {
       const remote = profileDemoMode ? store.profile : await profileApi.learning();
       const defaults = emptyLearningProfile();
@@ -55,7 +47,7 @@ export function useLearningProfile() {
   }
   async function save() {
     if (saving.value || !store.loaded) return false;
-    if (form.dailyTargetMinutes != null && (!Number.isInteger(form.dailyTargetMinutes) || form.dailyTargetMinutes < 5 || form.dailyTargetMinutes > 1440)) { error.value = '每日学习目标应为 5～1440 的整数分钟。'; return false; }
+    if (form.dailyTargetMinutes != null && (!Number.isInteger(form.dailyTargetMinutes) || form.dailyTargetMinutes < 5 || form.dailyTargetMinutes > 600 || form.dailyTargetMinutes % 5)) { error.value = '每日学习目标应为 5～600 分钟，步长为 5。'; return false; }
     saving.value = true; error.value = ''; const generation = store.generation;
     try { const value = structuredClone(toRaw(form)); const result = profileDemoMode ? value : await profileApi.saveLearning(value); if (generation !== store.generation) return false; store.profile = result; reset(); return true; }
     catch (e) { error.value = errorText(e); return false; } finally { saving.value = false; }

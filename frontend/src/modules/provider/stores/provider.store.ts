@@ -1,31 +1,46 @@
 import { computed, ref } from 'vue';
+import { modelDefaults } from '@/modules/settings/api/settings.api';
 import { defineStore } from 'pinia';
 import { providerPresets } from '../constants/provider-presets';
+import { supports } from '../utils/routing';
+import type { Operation } from '../types/provider.types';
 import type { ModelConfig, ModelProvider, ProviderConnectionResult } from '../types/provider.types';
 import { providerApi, saveProviderSecret, testProviderConnection, type RemoteModel } from '../api/provider.api';
 
 export const useProviderStore = defineStore('studyflow-provider', () => {
   const providers = ref<ModelProvider[]>([]);
   const models = ref<ModelConfig[]>([]);
+  const defaults = ref<Partial<Awaited<ReturnType<typeof modelDefaults>>>>({});
   const selectedProviderId = ref('');
   const testState = ref<'idle' | 'testing' | 'done'>('idle');
+  const testingModelId = ref('');
   const lastTest = ref<ProviderConnectionResult | null>(null);
   const error = ref('');
   const busy = ref(false);
   const remoteModels = ref<RemoteModel[]>([]);
   const selectedProvider = computed(() => providers.value.find(p => p.id === selectedProviderId.value));
   const selectedModels = computed(() => models.value.filter(m => m.providerId === selectedProviderId.value));
+  function available(operation: Operation | readonly Operation[] = 'chat') {
+    const operations = typeof operation === 'string' ? [operation] : operation;
+    return models.value.filter(m => operations.some(op => supports(m, op)) && providers.value.some(p => p.enabled && p.id === m.providerId));
+  }
   let owner = '';
   let epoch = 0;
+  let generation = 0;
+  const loading = ref(false);
   let pending: Promise<void> | undefined;
   async function refresh() {
-    const scope = epoch;
-    const [p, m] = await Promise.all([providerApi.list(), providerApi.models()]);
-    if (scope !== epoch) return;
-    providers.value = p; models.value = m;
-    if (!p.some(item => item.id === selectedProviderId.value)) selectedProviderId.value = p[0]?.id || '';
+    const id = ++generation;
+    loading.value = true;
+    try {
+      const [p, m, d] = await Promise.all([providerApi.list(), providerApi.models(), modelDefaults().catch(() => ({}))]);
+      if (id !== generation) return;
+      defaults.value = d; providers.value = p; models.value = m; error.value = '';
+      if (!p.some(item => item.id === selectedProviderId.value)) selectedProviderId.value = p[0]?.id || '';
+    } catch (cause) { if (id === generation) throw cause; }
+    finally { if (id === generation) loading.value = false; }
   }
-  function reset() { epoch++; owner = ''; pending = undefined; providers.value = []; models.value = []; selectedProviderId.value = ''; error.value = ''; remoteModels.value = []; lastTest.value = null; busy.value = false; testState.value = 'idle'; }
+  function reset() { epoch++; generation++; loading.value=false; owner = ''; pending = undefined; defaults.value = {}; providers.value = []; models.value = []; selectedProviderId.value = ''; error.value = ''; remoteModels.value = []; lastTest.value = null; busy.value = false; testState.value = 'idle'; testingModelId.value=''; }
   async function initialize() {
     const token = localStorage.getItem('token') || '';
     if (!token) { reset(); return; }
@@ -62,6 +77,11 @@ export const useProviderStore = defineStore('studyflow-provider', () => {
   }
   async function discover() { const p = selectedProvider.value; if (!p) return false;return run(async () => { remoteModels.value = await providerApi.remote(p.id); }); }
   function importModels(ids: string[]) { const id = selectedProviderId.value; return run(async () => { await providerApi.importModels(id, ids); remoteModels.value = []; }); }
-  function testModel(id: string) { return run(async () => { lastTest.value = await providerApi.testModel(id); testState.value = 'done'; }); }
-  return { providers, models, selectedProviderId, selectedProvider, selectedModels, testState, lastTest, error, busy, remoteModels, initialize, reset, refresh, addPreset, addCustom, updateProvider, removeProvider, saveSecret, addModel, updateModel, removeModel, testSelectedProvider, discover, importModels, testModel };
+  async function testModel(id: string) {
+    if(testingModelId.value || busy.value) return false;
+    testingModelId.value=id; testState.value='testing'; lastTest.value=null;
+    try { return await run(async () => { lastTest.value = await providerApi.testModel(id); }); }
+    finally { testingModelId.value=''; testState.value='done'; }
+  }
+  return { loading, providers, defaults, models, available, selectedProviderId, selectedProvider, selectedModels, testState, testingModelId, lastTest, error, busy, remoteModels, initialize, reset, refresh, addPreset, addCustom, updateProvider, removeProvider, saveSecret, addModel, updateModel, removeModel, testSelectedProvider, discover, importModels, testModel };
 });

@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 
 public interface NoteService {
+  record Digest(String title,String summary) {}
+  List<Digest> weeklyDigests(long user,java.time.Instant from,java.time.Instant until);
   Map<String, Object> list(long userId, String filter, String id, String keyword,
       String sort, int page, int pageSize, String source);
   Map<String, Object> get(long userId, String id);

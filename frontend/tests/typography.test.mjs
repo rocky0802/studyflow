@@ -11,11 +11,13 @@ const dompurifyPath = new URL('../node_modules/dompurify/dist/purify.es.mjs', im
 const output = await build({
   stdin: {
     contents: `export { renderMarkdown } from './src/shared/utils/renderMarkdown.ts';
-      export { normalizeImportedSettings, defaultSettings } from './src/modules/settings/stores/settings.store.ts';`,
+      export { normalizeImportedSettings, defaultSettings } from './src/modules/settings/stores/settings.store.ts';
+      export { deviceSettings, parseDeviceSettings } from './src/modules/settings/utils/deviceSettings.ts';`,
     resolveDir: process.cwd()
   },
   bundle: true, platform: 'node', format: 'esm', write: false,
-  alias: { '@': `${process.cwd()}/src`, dompurify: dompurifyPath }, external: [dompurifyPath]
+  alias: { '@': `${process.cwd()}/src`, dompurify: dompurifyPath }, external: [dompurifyPath],
+  define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE_URL: '/api' }) }
 });
 const api = await import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].text).toString('base64')}`);
 
@@ -29,6 +31,18 @@ test('Markdown produces headings, lists, tables and code without unsafe HTML', (
   assert.equal(document.querySelector('.markdown-table').getAttribute('tabindex'), '0');
 });
 
+test('math preference preserves code, invalid formulas and the Markdown trust boundary', () => {
+  const source = '行内 $x_1 + y_2$\n\n$$\n\\frac{1}{2}\n$$\n\n`$code$`\n\n```\n$x$\n```\n\n$\\invalid{$';
+  assert.doesNotMatch(api.renderMarkdown(source, [], false), /class="katex/);
+  document.body.innerHTML = api.renderMarkdown(source, [], true);
+  assert.equal(document.querySelectorAll('.katex').length, 2);
+  assert.ok(document.querySelector('.katex-display .mfrac'));
+  assert.deepEqual([...document.querySelectorAll('code')].map(el => el.textContent.trim()), ['$code$', '$x$']);
+  assert.match(document.body.textContent, /\$\\invalid\{\$/);
+  document.body.innerHTML = api.renderMarkdown('$\\href{javascript:alert(1)}{link}$ <img src="bad">', [], true);
+  assert.equal(document.querySelector('a, img, script'), null);
+});
+
 test('font defaults, legacy migration and independent reading preference', () => {
   assert.equal(api.defaultSettings.appearance.fontSize, 14);
   assert.equal(api.defaultSettings.appearance.chatFontSize, 16);
@@ -36,12 +50,24 @@ test('font defaults, legacy migration and independent reading preference', () =>
   assert.equal(legacy.appearance.fontSize, 14);
   assert.equal(legacy.appearance.chatFontSize, 16);
   assert.equal(legacy.appearance.theme, 'dark');
+  const supportedLegacy = api.normalizeImportedSettings({ appearance: { fontSize: 20, chatFontSize: 18 } });
+  assert.equal(supportedLegacy.appearance.fontSize, 20);
+  assert.equal(supportedLegacy.appearance.chatFontSize, 18);
   const current = api.normalizeImportedSettings({ appearance: { typographyVersion: 1, fontSize: 14, chatFontSize: 20 } });
   assert.equal(current.appearance.fontSize, 14);
   assert.equal(current.appearance.chatFontSize, 20);
   const invalid = api.normalizeImportedSettings({ appearance: { typographyVersion: 1, fontSize: NaN, chatFontSize: Infinity } });
   assert.equal(invalid.appearance.fontSize, 14);
   assert.equal(invalid.appearance.chatFontSize, 16);
+});
+
+test('the minimum UI size survives storage normalization and device export/import', () => {
+  const settings = api.normalizeImportedSettings({ appearance: { typographyVersion: 1, fontSize: 12, chatFontSize: 20 } });
+  assert.equal(settings.appearance.fontSize, 12);
+  const exported = api.deviceSettings(settings);
+  assert.equal(api.parseDeviceSettings(exported).appearance.fontSize, 12);
+  assert.equal(api.parseDeviceSettings(exported).appearance.chatFontSize, 20);
+  assert.throws(() => api.parseDeviceSettings({ ...exported, appearance: { ...exported.appearance, fontSize: 11 } }));
 });
 
 test('shared text palettes exceed 4.5:1 on the actual light and dark surfaces', () => {

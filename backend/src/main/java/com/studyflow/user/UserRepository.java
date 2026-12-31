@@ -23,6 +23,11 @@ public class UserRepository {
         .stream().findFirst();
   }
 
+  public Optional<UserAccount> lockVerified(String email) {
+    return jdbc.query("SELECT " + COLUMNS + " FROM studyflow_users WHERE email=? AND email_verified=TRUE AND status='ACTIVE' FOR UPDATE",
+        this::row, email).stream().filter(user -> user.email().equalsIgnoreCase(email)).findFirst();
+  }
+
   public Optional<UserAccount> byId(long id) { return byId(id, false); }
 
   public UserAccount require(long id) { return active(byId(id)); }
@@ -79,10 +84,16 @@ public class UserRepository {
 
   public void changePassword(long id, String hash) {
     jdbc.update("UPDATE studyflow_users SET password_hash=?,updated_at=CURRENT_TIMESTAMP(3) WHERE id=?", hash, id);
+    clearReset(id);
   }
 
   public void verifyEmail(long id, String email) {
     jdbc.update("UPDATE studyflow_users SET email=?,email_verified=TRUE,updated_at=CURRENT_TIMESTAMP(3) WHERE id=?", email, id);
+    clearReset(id);
+  }
+
+  private void clearReset(long id) {
+    jdbc.update("DELETE FROM studyflow_user_email_challenges WHERE user_id=? AND purpose='RESET'", id);
   }
 
   public void markDeletionPending(long id) {
@@ -90,7 +101,7 @@ public class UserRepository {
   }
 
   public void changeEmail(long id, String email) {
-    jdbc.update("UPDATE studyflow_users SET email=?,email_verified=TRUE,updated_at=CURRENT_TIMESTAMP(3) WHERE id=?", email, id);
+    verifyEmail(id, email);
   }
 
   private UserAccount row(ResultSet result, int ignored) throws SQLException {

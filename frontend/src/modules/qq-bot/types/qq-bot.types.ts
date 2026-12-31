@@ -8,6 +8,8 @@ export interface QQBot {
   avatar?: string;
   protocol: BotProtocol;
   status: BotStatus;
+  desiredState?: string;
+  statusReason?: string;
   modelId?: string;
   knowledgeBaseIds: string[];
   capabilities: BotCapabilityKey[];
@@ -24,6 +26,9 @@ export interface BotStatistics {
   totalBots: number;
   onlineBots: number;
   todayMessages: number;
+  todayReceived?: number;
+  todaySent?: number;
+  messageCount?: number;
   averageResponseMs: number | null;
 }
 
@@ -34,7 +39,11 @@ export interface BotMessage {
   source: 'private' | 'group';
   senderDisplayName: string;
   content: string;
-  status: 'pending' | 'success' | 'failed';
+  status: 'received' | 'processing' | 'success' | 'failed' | 'ignored';
+  errorCode?: string;
+  eventAt?: string;
+  modelId?: string;
+  reply?: string;
   responseTimeMs?: number;
   createdAt: string;
 }
@@ -48,6 +57,12 @@ export interface BotLog {
   createdAt: string;
 }
 
+export type HistoryKind = 'logs' | 'messages';
+export type HistoryRecord = BotLog | BotMessage;
+export type HistoryFilter = Partial<Record<'botId' | 'source' | 'direction' | 'status' | 'level' | 'category' | 'keyword', string>>;
+export interface HistoryPage { items: HistoryRecord[]; total: number; page: number; pageSize: number; before: string; categories: string[] }
+export type ClearHistory = { scope: 'ALL' | 'BOT' | 'FILTERED'; before: string; filter: HistoryFilter };
+
 export interface BotCreatePayload {
   name: string;
   description: string;
@@ -59,6 +74,7 @@ export interface BotCreatePayload {
   apiUrl?: string;
   wsUrl?: string;
   accessToken?: string;
+  signaturePublicKey?: string;
   modelId?: string;
   systemPrompt?: string;
   replyLanguage?: string;

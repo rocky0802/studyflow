@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import AppIcon from '@/shared/components/AppIcon.vue';
 import ProviderIcon from './ProviderIcon.vue';
 import { providerGroupLabels, providerPresets } from '../constants/provider-presets';
@@ -8,14 +8,11 @@ defineProps<{ requestError?: string }>();
 const emit = defineEmits<{ close: []; select: [id: string]; custom: []; import: [] }>();
 const query = ref('');
 const filtered = computed(() => providerPresets.filter(preset => [preset.name, ...preset.aliases].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())));
-function closeOnEscape(event: KeyboardEvent) { if (event.key === 'Escape') emit('close'); }
-onMounted(() => window.addEventListener('keydown', closeOnEscape));
-onUnmounted(() => window.removeEventListener('keydown', closeOnEscape));
 </script>
 <template>
-  <div class="provider-modal-backdrop" @click.self="emit('close')">
+  <div v-overlay="() => emit('close')" class="provider-modal-backdrop">
     <section class="provider-dialog add-provider-dialog" role="dialog" aria-modal="true" aria-labelledby="add-provider-title">
-      <header class="dialog-header"><div><p class="dialog-kicker">MODEL SERVICES</p><h2 id="add-provider-title">添加模型供应商</h2></div><button class="dialog-close" type="button" aria-label="关闭" @click="emit('close')"><AppIcon name="plus" :size="18" /></button></header>
+      <header class="dialog-header"><div><p class="dialog-kicker">MODEL SERVICES</p><h2 id="add-provider-title">添加模型供应商</h2></div><button class="dialog-close" type="button" aria-label="关闭" @click="emit('close')"><AppIcon name="close" :size="18" /></button></header>
       <div class="dialog-search"><AppIcon name="search" :size="16" /><input v-model="query" type="search" placeholder="搜索供应商、别名或关键词" autofocus /></div>
       <p v-if="requestError" class="field-error" role="alert">{{ requestError }}</p>
       <div class="preset-list">

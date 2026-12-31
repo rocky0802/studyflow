@@ -21,6 +21,7 @@ public class CurrentUser {
       throw SessionService.unauthorized();
     }
     SessionIdentity value = sessions.resolve(header.substring(7));
+    com.studyflow.logging.Trace.bind("userId",value.userId());
     sessions.touch(value);
     request.setAttribute(ATTRIBUTE, value);
     return value;

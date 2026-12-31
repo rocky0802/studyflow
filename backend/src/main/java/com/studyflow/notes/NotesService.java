@@ -1,6 +1,9 @@
 package com.studyflow.notes;
 
 import com.studyflow.common.ApiException;
+import com.studyflow.notification.event.Notice;
+import com.studyflow.notification.event.NoticeKind;
+import org.springframework.context.ApplicationEventPublisher;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -26,8 +29,19 @@ public class NotesService implements NoteService {
 
   private final JdbcTemplate jdbc;
 
-  public NotesService(JdbcTemplate jdbc) {
+  private final ApplicationEventPublisher events;
+  public NotesService(JdbcTemplate jdbc,ApplicationEventPublisher events) {
+    this.events = events;
     this.jdbc = jdbc;
+  }
+
+  public List<Digest> weeklyDigests(long user,java.time.Instant from,java.time.Instant until) {
+    return jdbc.query("""
+        SELECT title,summary FROM studyflow_notes WHERE user_id=? AND deleted_at IS NULL
+        AND source_type<>'SCHEDULED_TASK' AND updated_at>=? AND updated_at<?
+        ORDER BY updated_at DESC,id DESC LIMIT 10
+        """,(rs,n)->new Digest(rs.getString("title"),rs.getString("summary")),
+        user,java.sql.Timestamp.from(from),java.sql.Timestamp.from(until));
   }
 
   public Map<String, Object> list(long userId, String filter, String id, String keyword,
@@ -84,7 +98,7 @@ public class NotesService implements NoteService {
     String sourceType = text(request, "sourceType", "MANUAL");
     String sourceId = text(request, "sourceId", null);
     validateNote(title, content);
-    validateSource(sourceType);
+    validateSource(userId, sourceType, sourceId);
     if (sourceId != null && sourceId.length() > 64) {
       throw ApiException.invalid("笔记来源 ID 不能超过 64 个字符");
     }
@@ -104,6 +118,7 @@ public class NotesService implements NoteService {
         sourceId, wordCount(content));
     replaceTags(userId, noteId, tags);
     saveVersion(userId, noteId, 1, title, content, "CREATE");
+    events.publishEvent(Notice.qq(userId,NoticeKind.NOTE_CREATED,String.valueOf(noteId),String.valueOf(noteId)));
     return get(userId, String.valueOf(noteId));
   }
 
@@ -367,7 +382,7 @@ public class NotesService implements NoteService {
     } else if ("ai".equals(filter)) {
       where.append(" AND n.source_type IN ('AI_CHAT','AI_GENERATED')");
     } else if ("recent".equals(filter)) {
-      where.append(" AND n.updated_at>=CURRENT_TIMESTAMP(3)-INTERVAL 7 DAY");
+      where.append(" AND n.updated_at>=TIMESTAMPADD(DAY,-7,CURRENT_TIMESTAMP(3))");
     }
   }
 
@@ -505,7 +520,7 @@ public class NotesService implements NoteService {
       String content) {
     Long recent = jdbc.queryForObject("""
         SELECT COUNT(*) FROM studyflow_note_versions
-        WHERE note_id=? AND created_at>=CURRENT_TIMESTAMP(3)-INTERVAL 5 MINUTE
+        WHERE note_id=? AND created_at>=TIMESTAMPADD(MINUTE,-5,CURRENT_TIMESTAMP(3))
         """, Long.class, noteId);
     if (recent == null || recent == 0) {
       saveVersion(userId, noteId, version, title, content, "UPDATE");
@@ -527,7 +542,7 @@ public class NotesService implements NoteService {
   private long insert(String sql, Object... args) {
     KeyHolder key = new GeneratedKeyHolder();
     jdbc.update(connection -> {
-      var statement = connection.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
+      var statement = connection.prepareStatement(sql, new String[]{"id"});
       for (int index = 0; index < args.length; index++) {
         statement.setObject(index + 1, args[index]);
       }
@@ -549,11 +564,20 @@ public class NotesService implements NoteService {
     }
   }
 
-  private void validateSource(String sourceType) {
+  private void validateSource(long userId, String sourceType, String sourceId) {
     Set<String> sources = Set.of("MANUAL", "TEMPLATE", "AI_CHAT", "AI_GENERATED", "RECORDING",
         "OCR", "KNOWLEDGE_BASE", "SCHEDULED_TASK", "IMPORT");
     if (!sources.contains(sourceType)) {
       throw ApiException.invalid("笔记来源类型无效");
+    }
+    if ("OCR".equals(sourceType)) {
+      if (sourceId == null || !sourceId.matches("[0-9a-fA-F-]{36}")
+          || jdbc.queryForObject("""
+              SELECT COUNT(*) FROM ocr_tasks
+              WHERE user_id=? AND id=? AND file_id IS NOT NULL AND task_status='COMPLETED'
+              """, Long.class, userId, sourceId) == 0) {
+        throw ApiException.missing();
+      }
     }
   }
 

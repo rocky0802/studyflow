@@ -1,6 +1,7 @@
 package com.studyflow.bot;
 
 import com.studyflow.bot.BotDtos.*;
+import com.studyflow.bot.service.BotHistoryService;
 import com.studyflow.common.ApiResponse;
 import com.studyflow.common.security.CurrentUser;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,7 +14,8 @@ import java.util.List;
 @CrossOrigin(origins="${studyflow.frontend-url}")
 public class BotController {
   private final CurrentUser current; private final BotService bots;
-  public BotController(CurrentUser current,BotService bots){this.current=current;this.bots=bots;}
+  private final BotHistoryService history;
+  public BotController(CurrentUser current,BotService bots,BotHistoryService history){this.current=current;this.bots=bots;this.history=history;}
   @GetMapping public ApiResponse<List<BotView>> list(HttpServletRequest r){return ApiResponse.ok(bots.list(current.require(r)));}
   @PostMapping public ApiResponse<BotView> create(HttpServletRequest r,@Valid @RequestBody Create body){return ApiResponse.ok(bots.create(current.require(r),body));}
   @GetMapping("/{id}") public ApiResponse<BotView> get(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.get(current.require(r),id));}
@@ -24,12 +26,44 @@ public class BotController {
   @PostMapping("/{id}/restart") public ApiResponse<Status> restart(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.restart(current.require(r),id));}
   @GetMapping("/{id}/status") public ApiResponse<Status> status(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.status(current.require(r),id));}
   @PostMapping("/{id}/test-connection") public ApiResponse<Status> test(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.test(current.require(r),id));}
-  @GetMapping("/statistics") public ApiResponse<Statistics> statistics(HttpServletRequest r){return ApiResponse.ok(bots.statistics(current.require(r)));}
-  @GetMapping("/{id}/statistics") public ApiResponse<BotStatistics> oneStatistics(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.statistics(current.require(r),id));}
-  @GetMapping("/messages") public ApiResponse<List<MessageView>> allMessages(HttpServletRequest r){return ApiResponse.ok(bots.messages(current.require(r)));}
-  @GetMapping("/{id}/messages") public ApiResponse<List<MessageView>> messages(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.messages(current.require(r),id));}
-  @GetMapping("/logs") public ApiResponse<List<LogView>> allLogs(HttpServletRequest r){return ApiResponse.ok(bots.logs(current.require(r)));}
-  @GetMapping("/{id}/logs") public ApiResponse<List<LogView>> logs(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.logs(current.require(r),id));}
+  @PostMapping("/test-connection") public ApiResponse<ConnectionTestResult> testCredentials(@RequestBody ConnectionTest body){return ApiResponse.ok(bots.testCredentials(body));}
+  @GetMapping("/statistics") public ApiResponse<Statistics> statistics(HttpServletRequest r){return ApiResponse.ok(history.statistics(current.require(r)));}
+  @GetMapping("/{id}/statistics") public ApiResponse<BotStatistics> oneStatistics(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(history.statistics(current.require(r),id));}
+
+  @GetMapping("/messages/page")
+  public ApiResponse<HistoryPage<?>> messagePage(HttpServletRequest r, @Valid @ModelAttribute Filter filter,
+      @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize) {
+    return ApiResponse.ok(history.page(current.require(r),History.messages,filter,page,pageSize));
+  }
+  @GetMapping("/logs/page")
+  public ApiResponse<HistoryPage<?>> logPage(HttpServletRequest r, @Valid @ModelAttribute Filter filter,
+      @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize) {
+    return ApiResponse.ok(history.page(current.require(r),History.logs,filter,page,pageSize));
+  }
+  @GetMapping({"/messages","/{id}/messages"})
+  public ApiResponse<?> messages(HttpServletRequest r,@PathVariable(required=false) String id) {
+    return ApiResponse.ok(history.page(current.require(r),History.messages,Filter.bot(id),1,500).items());
+  }
+  @GetMapping({"/logs","/{id}/logs"})
+  public ApiResponse<?> logs(HttpServletRequest r,@PathVariable(required=false) String id) {
+    return ApiResponse.ok(history.page(current.require(r),History.logs,Filter.bot(id),1,500).items());
+  }
+  @GetMapping("/messages/{id}")
+  public ApiResponse<MessageView> detail(HttpServletRequest r,@PathVariable String id) {
+    return ApiResponse.ok(history.detail(current.require(r),id));
+  }
+  @DeleteMapping("/{kind:messages|logs}/{id}")
+  public ApiResponse<Deleted> deleteRecord(HttpServletRequest r,@PathVariable History kind,@PathVariable String id) {
+    return ApiResponse.ok(history.delete(current.require(r),kind,List.of(id)));
+  }
+  @PostMapping("/{kind:messages|logs}/batch-delete")
+  public ApiResponse<Deleted> deleteRecords(HttpServletRequest r,@PathVariable History kind,@Valid @RequestBody BatchDelete body) {
+    return ApiResponse.ok(history.delete(current.require(r),kind,body.ids()));
+  }
+  @PostMapping("/{kind:messages|logs}/clear")
+  public ApiResponse<Deleted> clear(HttpServletRequest r,@PathVariable History kind,@Valid @RequestBody Clear body) {
+    return ApiResponse.ok(history.clear(current.require(r),kind,body));
+  }
   @GetMapping("/{id}/capabilities") public ApiResponse<List<Capability>> capabilities(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.capabilities(current.require(r),id));}
   @PutMapping("/{id}/capabilities") public ApiResponse<List<Capability>> saveCapabilities(HttpServletRequest r,@PathVariable String id,@RequestBody List<Capability> body){bots.saveCapabilities(current.require(r),id,body);return ApiResponse.ok(bots.capabilities(current.require(r),id));}
   @GetMapping("/{id}/config") public ApiResponse<Config> config(HttpServletRequest r,@PathVariable String id){return ApiResponse.ok(bots.config(current.require(r),id));}

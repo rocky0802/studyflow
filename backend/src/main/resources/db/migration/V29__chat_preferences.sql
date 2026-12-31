@@ -1,0 +1,17 @@
+ALTER TABLE studyflow_user_preferences
+  ADD COLUMN chat_send_shortcut VARCHAR(16) NOT NULL DEFAULT 'enter',
+  ADD COLUMN chat_streaming BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_auto_title BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_markdown BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_math BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_code_highlight BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_show_model BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN chat_show_tokens BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN chat_show_latency BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN chat_system_prompt VARCHAR(8000) NOT NULL DEFAULT '',
+  ADD COLUMN chat_temperature DECIMAL(3,2) NULL,
+  ADD COLUMN chat_top_p DECIMAL(3,2) NULL,
+  ADD COLUMN chat_context_window INT NULL,
+  ADD COLUMN chat_max_output_tokens INT NULL,
+  ADD COLUMN chat_context_strategy VARCHAR(16) NOT NULL DEFAULT 'balanced',
+  ADD COLUMN chat_revision BIGINT NOT NULL DEFAULT 0;

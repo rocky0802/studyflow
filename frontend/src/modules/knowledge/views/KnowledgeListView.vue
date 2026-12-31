@@ -1,45 +1,54 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref } from 'vue';
 import AppIcon from '@/shared/components/AppIcon.vue';
-import { useProviderStore } from '@/modules/provider/stores/provider.store';
-import { knowledgeMockMode } from '../api/knowledge.api';
+import KnowledgeSettings from '../components/KnowledgeSettings.vue';
+import { knowledgeApi } from '../api/knowledge.api';
 import { useKnowledge } from '../composables/useKnowledge';
-import type { KnowledgeBase, KnowledgeCreatePayload, KnowledgeViewMode } from '../types/knowledge.types';
+import { categories,formatDate,formatBytes,type KnowledgeBase,type KnowledgeViewMode } from '../types/knowledge.types';
 import '../styles/knowledge.css';
-
-const router = useRouter(); const providerStore = useProviderStore();
-const { bases, statistics, loading, error, refresh, create, update, remove } = useKnowledge();
-const keyword = ref(''); const category = ref('all'); const sort = ref('updated'); const viewMode = ref<KnowledgeViewMode>('grid'); const showCreate = ref(false); const editing = ref<KnowledgeBase | null>(null); const actionBase = ref<KnowledgeBase | null>(null);
-const form = reactive<KnowledgeCreatePayload>({ name: '', description: '', category: '专业课程', tags: [], icon: 'book', embeddingModelId: '', rerankModelId: '', chatModelId: '' });
-const categories = ['专业课程', '公共课程', '技术学习', '考试复习', '科研资料', '语言学习', '其他'];
-const embeddingModels = computed(() => providerStore.models.filter(model => model.enabled && model.types.includes('embedding')));
-const rerankModels = computed(() => providerStore.models.filter(model => model.enabled && model.types.includes('rerank')));
-const chatModels = computed(() => providerStore.models.filter(model => model.enabled && model.types.includes('chat')));
-let searchTimer: number | undefined;
-function reload() { return refresh({ keyword: keyword.value, category: category.value, sort: sort.value }); }
-watch([keyword, category, sort], () => { window.clearTimeout(searchTimer); searchTimer = window.setTimeout(() => void refresh({ keyword: keyword.value, category: category.value, sort: sort.value }), 260); });
-onMounted(() => { void providerStore.initialize(); void refresh(); });
-const formatBytes = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(0, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-const formatDate = (value: string) => new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-function resetForm(base?: KnowledgeBase) { Object.assign(form, base ? { name: base.name, description: base.description, category: base.category, tags: [...base.tags], icon: base.icon, embeddingModelId: base.embeddingModelId || '', rerankModelId: base.rerankModelId || '', chatModelId: base.chatModelId || '' } : { name: '', description: '', category: '专业课程', tags: [], icon: 'book', embeddingModelId: '', rerankModelId: '', chatModelId: '' }); }
-function openCreate() { editing.value = null; resetForm(); showCreate.value = true; }
-function openEdit(base: KnowledgeBase) { editing.value = base; resetForm(base); showCreate.value = true; actionBase.value = null; }
-async function save() { if (form.name.trim().length < 2 || form.name.trim().length > 50) return; if (editing.value) await update(editing.value.id, { ...form, name: form.name.trim() }); else await create({ ...form, name: form.name.trim() }); showCreate.value = false; }
-async function togglePin(base: KnowledgeBase) { await update(base.id, { pinned: !base.pinned }); actionBase.value = null; }
-async function deleteBase(base: KnowledgeBase) { if (window.confirm(`确定删除「${base.name}」吗？知识库中的资料也会被移除。`)) await remove(base.id); actionBase.value = null; }
-function openDetail(base: KnowledgeBase) { router.push(`/knowledge/${base.id}`); }
+import '../styles/workspace.css';
+const {bases,statistics,error,loading,refresh,page,total,keyword,category,sort}=useKnowledge();
+const view=ref<KnowledgeViewMode>('grid'),dialog=ref(false),editing=ref<KnowledgeBase>(),menu=ref('');
+function edit(b?:KnowledgeBase) {editing.value=b;dialog.value=true;menu.value='';}
+async function action(b:KnowledgeBase,what:string) {
+  menu.value='';
+  try {
+    if(what==='pin') await knowledgeApi.save({pinned:!b.pinned},b.id);
+    if(what==='delete' && confirm(`删除「${b.name}」及其资料和索引？该操作不可撤销。`)) await knowledgeApi.remove(b.id);
+    if(what==='index' && confirm('重新索引会替换原片段并可能产生模型费用，继续吗？')) await knowledgeApi.rebuild(b.id);
+    await refresh();
+  } catch(e) {error.value=(e as Error).message;}
+}
 </script>
-
 <template>
-  <div class="knowledge-page">
-    <header class="knowledge-heading"><div><p class="knowledge-eyebrow">LEARNING LIBRARY</p><h2>个人知识库</h2><p>沉淀学习资料，让 AI 更懂你的知识体系。</p></div><div class="knowledge-heading-actions"><span v-if="knowledgeMockMode" class="knowledge-demo"><AppIcon name="info" :size="14" />演示模式</span><button class="knowledge-primary" type="button" @click="openCreate"><AppIcon name="plus" :size="16" />新建知识库</button></div></header>
-    <div v-if="error" class="knowledge-alert"><AppIcon name="info" :size="16" />{{ error }}<button type="button" @click="reload">重试</button></div>
-    <section class="knowledge-stats"><article><span class="knowledge-stat-icon blue"><AppIcon name="book" :size="18" /></span><div><small>知识库总数</small><strong>{{ statistics.totalKnowledgeBases }}</strong></div></article><article><span class="knowledge-stat-icon purple"><AppIcon name="file" :size="18" /></span><div><small>学习资料总数</small><strong>{{ statistics.totalDocuments }}</strong></div></article><article><span class="knowledge-stat-icon green"><AppIcon name="check" :size="18" /></span><div><small>已完成解析</small><strong>{{ statistics.readyDocuments }}</strong></div></article><article><span class="knowledge-stat-icon orange"><AppIcon name="database" :size="18" /></span><div><small>已使用存储空间</small><strong>{{ formatBytes(statistics.totalStorageBytes) }}</strong></div></article></section>
-    <section class="knowledge-toolbar"><div class="knowledge-search"><AppIcon name="search" :size="16" /><input v-model="keyword" placeholder="搜索知识库名称或标签" /></div><select v-model="category"><option value="all">全部分类</option><option v-for="item in categories" :key="item">{{ item }}</option></select><select v-model="sort"><option value="updated">最近更新</option><option value="created">创建时间</option><option value="documents">文件数量</option></select><div class="knowledge-view-switch"><button type="button" :class="{ active: viewMode === 'grid' }" aria-label="卡片视图" @click="viewMode = 'grid'"><AppIcon name="grid" :size="16" /></button><button type="button" :class="{ active: viewMode === 'list' }" aria-label="列表视图" @click="viewMode = 'list'"><AppIcon name="list" :size="16" /></button></div></section>
-    <div v-if="loading && !bases.length" class="knowledge-skeleton"><span v-for="i in 4" :key="i"></span></div>
-    <section v-else-if="bases.length" class="knowledge-base-grid" :class="`is-${viewMode}`"><article v-for="base in bases" :key="base.id" class="knowledge-base-card" tabindex="0" @click="openDetail(base)" @keydown.enter="openDetail(base)"><header><span class="knowledge-base-icon"><AppIcon :name="base.icon === 'database' ? 'database' : 'book'" :size="20" /></span><div class="knowledge-base-title"><h3>{{ base.name }}</h3><small>{{ base.category }}</small></div><button class="knowledge-icon-button" type="button" aria-label="更多操作" @click.stop="actionBase = actionBase?.id === base.id ? null : base"><AppIcon name="ellipsis" :size="17" /></button><div v-if="actionBase?.id === base.id" class="knowledge-action-menu" @click.stop><button type="button" @click="openEdit(base)"><AppIcon name="pencil" :size="15" />编辑信息</button><button type="button" @click="togglePin(base)"><AppIcon :name="base.pinned ? 'pin-off' : 'pin'" :size="15" />{{ base.pinned ? '取消置顶' : '置顶知识库' }}</button><button type="button" class="danger" @click="deleteBase(base)"><AppIcon name="trash" :size="15" />删除知识库</button></div></header><p>{{ base.description || '还没有添加简介' }}</p><div class="knowledge-tags"><span v-for="tag in base.tags.slice(0, 3)" :key="tag">{{ tag }}</span><span v-if="base.pinned" class="pinned-tag"><AppIcon name="pin" :size="11" />置顶</span></div><footer><span>{{ base.documentCount }} 份资料 · {{ base.readyDocumentCount }} 份已就绪</span><time>{{ formatDate(base.updatedAt) }}</time></footer></article></section>
-    <section v-else class="knowledge-empty"><span class="knowledge-empty-icon"><AppIcon name="book" :size="28" /></span><h3>创建你的第一个知识库</h3><p>上传课程 PDF、课堂笔记或复习资料，让 AI 成为你的专属学习助手。</p><button class="knowledge-primary" type="button" @click="openCreate"><AppIcon name="plus" :size="16" />新建知识库</button></section>
-    <Teleport to="body"><div v-if="showCreate" class="knowledge-modal-backdrop" @click.self="showCreate = false"><section class="knowledge-dialog" role="dialog" aria-modal="true" aria-labelledby="knowledge-dialog-title"><header><div><p class="knowledge-eyebrow">KNOWLEDGE BASE</p><h2 id="knowledge-dialog-title">{{ editing ? '编辑知识库' : '新建知识库' }}</h2></div><button class="knowledge-icon-button" type="button" aria-label="关闭" @click="showCreate = false"><AppIcon name="close" /></button></header><div class="knowledge-dialog-body"><label>知识库名称 <b>*</b><input v-model="form.name" maxlength="50" placeholder="例如：数据结构与算法" /></label><label>知识库简介<textarea v-model="form.description" maxlength="500" rows="3" placeholder="描述这组资料的学习目标" /></label><div class="knowledge-form-grid"><label>分类<select v-model="form.category"><option v-for="item in categories" :key="item">{{ item }}</option></select></label><label>图标<select v-model="form.icon"><option value="book">书籍</option><option value="database">数据库</option><option value="file">文档</option></select></label></div><label>标签（用逗号分隔）<input :value="form.tags.join(', ')" placeholder="例如：期末复习, Java" @input="form.tags = ($event.target as HTMLInputElement).value.split(',').map(item => item.trim()).filter(Boolean)" /></label><details><summary>模型与高级配置</summary><label>Embedding 模型<select v-model="form.embeddingModelId"><option value="">暂不配置</option><option v-for="model in embeddingModels" :key="model.id" :value="model.id">{{ model.displayName }}</option></select></label><p v-if="!embeddingModels.length" class="knowledge-form-note"><AppIcon name="info" :size="14" />当前没有可用的 Embedding 模型，知识库可以先创建，向量索引需后续配置。</p><label>Rerank 模型（可选）<select v-model="form.rerankModelId"><option value="">不使用</option><option v-for="model in rerankModels" :key="model.id" :value="model.id">{{ model.displayName }}</option></select></label><label>默认聊天模型<select v-model="form.chatModelId"><option value="">跟随对话设置</option><option v-for="model in chatModels" :key="model.id" :value="model.id">{{ model.displayName }}</option></select></label></details></div><footer><button class="knowledge-ghost" type="button" @click="showCreate = false">取消</button><button class="knowledge-primary" type="button" :disabled="form.name.trim().length < 2" @click="save">{{ editing ? '保存更改' : '创建知识库' }}</button></footer></section></div></Teleport>
+  <div class="knowledge-page" @click="menu=''" @keydown.esc="menu=''">
+    <header class="knowledge-heading"><div><p class="knowledge-eyebrow">LEARNING LIBRARY</p><h2>个人知识库</h2><p>整理学习资料，带着来源查证每个答案。</p></div>
+      <div class="knowledge-heading-actions"><button class="knowledge-ghost" :disabled="loading" @click="refresh"><AppIcon name="refresh" :size="16"/>刷新</button><button class="knowledge-primary" @click="edit()"><AppIcon name="plus" :size="16"/>新建知识库</button></div></header>
+    <div v-if="error" class="knowledge-alert" role="alert">{{error}}<button @click="refresh">重试</button></div>
+    <section v-if="statistics" class="knowledge-stats">
+      <article><span class="knowledge-stat-icon blue"><AppIcon name="book"/></span><div><small>知识库总数</small><strong>{{statistics.totalKnowledgeBases}}</strong></div></article>
+      <article><span class="knowledge-stat-icon purple"><AppIcon name="file"/></span><div><small>学习资料总数</small><strong>{{statistics.totalDocuments}}</strong></div></article>
+      <article><span class="knowledge-stat-icon green"><AppIcon name="check"/></span><div><small>已解析 / 已索引</small><strong>{{statistics.parsedDocuments}} / {{statistics.readyDocuments}}</strong></div></article>
+      <article><span class="knowledge-stat-icon orange"><AppIcon name="database"/></span><div><small>资料总大小</small><strong>{{formatBytes(statistics.totalStorageBytes)}}</strong></div></article>
+    </section>
+    <section class="knowledge-toolbar"><div class="knowledge-search"><AppIcon name="search" :size="16"/><input v-model="keyword" placeholder="搜索名称、简介或标签"/></div>
+      <select v-model="category" aria-label="分类"><option value="">全部分类</option><option v-for="c in categories" :key="c">{{c}}</option></select>
+      <select v-model="sort" aria-label="排序"><option value="updated">最近更新</option><option value="created">创建时间</option><option value="documents">文件数量</option></select>
+      <div class="knowledge-view-switch"><button v-for="v in (['grid','list'] as const)" :key="v" :class="{active:view===v}" :aria-label="v==='grid'?'卡片':'列表'" @click="view=v"><AppIcon :name="v" :size="16"/></button></div>
+    </section>
+    <div v-if="loading&&!bases.length" class="knowledge-skeleton"><span v-for="i in 4" :key="i"/></div>
+    <section v-else-if="bases.length" class="knowledge-base-grid" :class="`is-${view}`">
+      <article v-for="b in bases" :key="b.id" class="knowledge-base-card" tabindex="0" @click="$router.push('/knowledge/'+b.id)" @keydown.enter.self="$router.push('/knowledge/'+b.id)">
+        <header><span class="knowledge-base-icon"><AppIcon :name="b.icon==='database'?'database':b.icon==='file'?'file':'book'"/></span><div class="knowledge-base-title"><h3>{{b.name}}</h3><small>{{b.category}} · {{formatBytes(b.totalSize)}}</small></div>
+          <button class="knowledge-icon-button" aria-label="更多操作" @click.stop="menu=menu===b.id?'':b.id"><AppIcon name="ellipsis"/></button>
+          <div v-if="menu===b.id" class="knowledge-action-menu" @click.stop><button @click="edit(b)">编辑信息</button><button @click="action(b,'pin')">{{b.pinned?'取消置顶':'置顶'}}</button><button @click="action(b,'index')">重新索引</button><button class="danger" @click="action(b,'delete')">删除知识库</button></div>
+        </header><p>{{b.description||'还没有添加简介'}}</p>
+        <div class="knowledge-tags"><span v-if="b.pinned">置顶</span><span v-for="t in b.tags.slice(0,3)" :key="t">{{t}}</span><span v-if="b.strategy==='KEYWORD'">关键词检索</span><span v-else-if="!b.embeddingModelId">未配置向量</span></div>
+        <footer><span>{{b.documentCount}} 份资料 · {{b.readyDocumentCount}} 份已索引</span><time>{{formatDate(b.updatedAt)}}</time></footer>
+      </article>
+    </section>
+    <section v-else-if="!error" class="knowledge-empty"><span class="knowledge-empty-icon"><AppIcon name="book" :size="28"/></span><h3>{{keyword||category?'没有符合条件的知识库':'创建你的第一个知识库'}}</h3><p>从课程讲义、论文或一篇笔记开始。</p><button class="knowledge-primary" @click="edit()">新建知识库</button></section>
+    <nav v-if="total>24" class="kb-pager"><button :disabled="page===1" @click="page--">上一页</button>{{page}} / {{Math.ceil(total/24)}}<button :disabled="page*24>=total" @click="page++">下一页</button></nav>
+    <KnowledgeSettings v-if="dialog" :base="editing" @close="dialog=false" @saved="dialog=false;refresh()"/>
   </div>
 </template>

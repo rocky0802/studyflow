@@ -30,7 +30,7 @@
           h('label', ['聊天字号 ', h('select', { 'aria-label': '测试聊天字号', value: size.value, onChange: event => size.value = Number(event.target.value) }, [14,16,18,20].map(value => h('option', { value }, `${value}px`)))]),
           h('button', { onClick: () => { dark.value = !dark.value; document.documentElement.dataset.theme = dark.value ? 'dark' : 'light'; } }, '切换测试主题')
         ]),
-        h('article', { class: 'message-content', style: { '--chat-font-size': `${size.value / 14}rem` } }, h(MarkdownRenderer, { content: sample }))
+        h('article', { style: { '--chat-font-size': `${size.value}px` } }, h(MarkdownRenderer, { class: 'chat-reading', content: sample }))
       ]);
     } }).mount('#fixture');
   </script>

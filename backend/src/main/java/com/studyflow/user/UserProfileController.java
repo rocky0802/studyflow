@@ -2,12 +2,13 @@ package com.studyflow.user;
 
 import com.studyflow.auth.AuthService;
 import com.studyflow.auth.SessionService;
+import com.studyflow.bot.QqBindingService;
 import com.studyflow.common.ApiException;
 import com.studyflow.common.ApiResponse;
 import com.studyflow.common.security.CurrentUser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.studyflow.learningprofile.dto.LearningProfileUpdateDTO;
+import com.studyflow.learningprofile.service.LearningProfileService;
+import com.studyflow.learningprofile.vo.LearningProfileVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -33,29 +34,31 @@ public class UserProfileController {
   private final CurrentUser current;
   private final UserProfileService profiles;
   private final AvatarService avatars;
-  private final UserRepository users;
+  private final LearningProfileService learningProfiles;
+  private final com.studyflow.model.service.ModelService models;
   private final SessionService sessions;
   private final AuthService auth;
   private final UserEmailService email;
   private final UserSecurityRecords security;
   private final UserDataService data;
   private final JdbcTemplate jdbc;
-  private final ObjectMapper json;
+  private final QqBindingService qqBindings;
 
   public UserProfileController(CurrentUser current, UserProfileService profiles, AvatarService avatars,
-      UserRepository users, SessionService sessions, AuthService auth, UserEmailService email,
-      UserSecurityRecords security, UserDataService data, JdbcTemplate jdbc, ObjectMapper json) {
+      LearningProfileService learningProfiles, SessionService sessions, AuthService auth, UserEmailService email,
+      UserSecurityRecords security, UserDataService data, JdbcTemplate jdbc, com.studyflow.model.service.ModelService models, QqBindingService qqBindings) {
+    this.qqBindings = qqBindings;
+    this.models = models;
     this.current = current;
     this.profiles = profiles;
     this.avatars = avatars;
-    this.users = users;
+    this.learningProfiles = learningProfiles;
     this.sessions = sessions;
     this.auth = auth;
     this.email = email;
     this.security = security;
     this.data = data;
     this.jdbc = jdbc;
-    this.json = json;
   }
 
   @GetMapping
@@ -97,10 +100,16 @@ public class UserProfileController {
     var session = current.session(request);
     var result = new java.util.ArrayList<>(sessions.list(session));
     if (session.sessionId().startsWith("legacy:")) {
-      result.add(new SessionService.SessionView(session.sessionId(), "升级前登录设备", "未知浏览器", "未知系统",
-          java.time.Instant.now(), java.time.Instant.now(), true));
+      result.add(new SessionService.SessionView("legacy-current", "当前历史会话（设备未识别）", "未知浏览器", "未知系统",
+          "未知设备",null,null,true));
     }
     return ApiResponse.ok(result);
+  }
+
+  @DeleteMapping("/sessions/others")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void revokeOthers(HttpServletRequest request) {
+    sessions.revokeOthers(current.session(request));
   }
 
   @DeleteMapping("/sessions/{id}")
@@ -156,23 +165,23 @@ public class UserProfileController {
   @GetMapping("/data/export/{id}/download")
   public ResponseEntity<byte[]> downloadExport(HttpServletRequest request, @PathVariable String id) {
     return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=studyflow-data.json")
+        .header(HttpHeaders.CACHE_CONTROL, "no-store")
         .contentType(MediaType.APPLICATION_JSON).body(data.download(current.require(request), id));
   }
 
   @PostMapping("/data/delete")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deleteData(HttpServletRequest request, @RequestBody DataDelete body) {
-    data.delete(current.require(request), body.type());
+  public ApiResponse<UserDataService.DeleteResult> deleteData(HttpServletRequest request, @RequestBody DataDelete body) {
+    return ApiResponse.ok(data.delete(current.require(request), body.type(), body.scope(), body.confirmation()));
   }
 
   @PostMapping("/deletion/request")
-  public ApiResponse<UserDataService.DeletionChallenge> requestDeletion(HttpServletRequest request, @RequestBody DeletionRequest body) {
+  public ApiResponse<UserDataService.DeletionChallenge> requestDeletion(HttpServletRequest request, @Valid @RequestBody DeletionRequest body) {
     return ApiResponse.ok(data.requestDeletion(current.session(request), body.currentPassword()));
   }
 
   @PostMapping("/deletion/confirm")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void confirmDeletion(HttpServletRequest request, @RequestBody DeletionConfirmation body) {
+  public void confirmDeletion(HttpServletRequest request, @Valid @RequestBody DeletionConfirmation body) {
     data.confirmDeletion(current.session(request), body.requestId(), body.confirmation());
   }
 
@@ -191,12 +200,18 @@ public class UserProfileController {
   public void unbindQQ(HttpServletRequest request) {
     long id = current.require(request);
     if (jdbc.update("DELETE FROM studyflow_user_bindings WHERE user_id=? AND platform='qq'", id) != 1) throw ApiException.missing();
+    qqBindings.revoke(id);
+    jdbc.update("UPDATE studyflow_user_preferences SET qq_notification=FALSE WHERE user_id=?",id);
+    security.audit(id,"QQ_UNBOUND");
   }
 
+  @GetMapping("/bindings/qq/bots")
+  public ApiResponse<java.util.List<QqBindingService.Option>> qqBots(HttpServletRequest request) {
+    return ApiResponse.ok(qqBindings.options(current.require(request)));
+  }
   @PostMapping("/bindings/qq/code")
-  public ApiResponse<Void> qqCode(HttpServletRequest request) {
-    current.require(request);
-    throw new ApiException(501, "QQ_BINDING_UNAVAILABLE", "QQ Bot 一次性身份验证接口尚未接入");
+  public ApiResponse<QqBindingService.Code> qqCode(HttpServletRequest request,@RequestParam(required=false) String botId) {
+    return ApiResponse.ok(qqBindings.issue(current.require(request),botId));
   }
 
   @GetMapping("/bindings/qq/status")
@@ -209,45 +224,13 @@ public class UserProfileController {
   }
 
   @GetMapping("/learning-profile")
-  public ApiResponse<LearningProfile> learning(HttpServletRequest request) {
-    long user = current.require(request);
-    return jdbc.query("SELECT * FROM studyflow_user_learning_profiles WHERE user_id=?", (r, n) ->
-        new LearningProfile(text(r.getString("school")), text(r.getString("education_level")), text(r.getString("major")),
-            text(r.getString("grade")), readList(r.getString("learning_directions")), readList(r.getString("learning_goals")),
-            text(r.getString("goal_description")), r.getObject("daily_target_minutes", Integer.class), text(r.getString("knowledge_level")),
-            readList(r.getString("learning_styles")), readList(r.getString("preferred_study_periods")),
-            r.getBoolean("personalization_enabled"), r.getString("answer_detail"), r.getBoolean("practical_examples"),
-            r.getBoolean("code_examples"), r.getBoolean("review_questions"), r.getBoolean("adaptive_difficulty")),
-        user).stream().findFirst().map(ApiResponse::ok).orElseGet(() -> ApiResponse.ok(LearningProfile.empty()));
+  public ApiResponse<LearningProfileVO> learning(HttpServletRequest request) {
+    return ApiResponse.ok(learningProfiles.get(current.require(request)));
   }
 
   @PutMapping("/learning-profile")
-  @Transactional
-  public ApiResponse<LearningProfile> saveLearning(HttpServletRequest request, @Valid @RequestBody LearningProfile profile) {
-    long user = current.require(request);
-    if (profile.dailyTargetMinutes() != null && (profile.dailyTargetMinutes() < 5 || profile.dailyTargetMinutes() > 1440)) throw ApiException.invalid("每日目标应在 5～1440 分钟之间");
-    if (!List.of("concise", "balanced", "detailed").contains(profile.answerDetail())) throw ApiException.invalid("回答详细程度无效");
-    validateList(profile.learningDirections(), "学习方向"); validateList(profile.learningGoals(), "学习目标");
-    validateList(profile.learningStyles(), "学习方式"); validateList(profile.preferredStudyPeriods(), "学习时间段");
-    if (profile.goalDescription() != null && profile.goalDescription().codePointCount(0, profile.goalDescription().length()) > 1000) throw ApiException.invalid("学习目标不能超过 1000 个字符");
-    jdbc.update("""
-        INSERT INTO studyflow_user_learning_profiles(user_id,school,education_level,major,grade,learning_directions,
-        learning_goals,goal_description,daily_target_minutes,knowledge_level,learning_styles,preferred_study_periods,
-        personalization_enabled,answer_detail,practical_examples,code_examples,review_questions,adaptive_difficulty)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON DUPLICATE KEY UPDATE school=VALUES(school),education_level=VALUES(education_level),major=VALUES(major),
-        grade=VALUES(grade),learning_directions=VALUES(learning_directions),learning_goals=VALUES(learning_goals),
-        goal_description=VALUES(goal_description),daily_target_minutes=VALUES(daily_target_minutes),
-        knowledge_level=VALUES(knowledge_level),learning_styles=VALUES(learning_styles),
-        preferred_study_periods=VALUES(preferred_study_periods),personalization_enabled=VALUES(personalization_enabled),
-        answer_detail=VALUES(answer_detail),practical_examples=VALUES(practical_examples),code_examples=VALUES(code_examples),
-        review_questions=VALUES(review_questions),adaptive_difficulty=VALUES(adaptive_difficulty)
-        """, user, blank(profile.school()), blank(profile.educationLevel()), blank(profile.major()), blank(profile.grade()),
-        writeList(profile.learningDirections()), writeList(profile.learningGoals()), blank(profile.goalDescription()),
-        profile.dailyTargetMinutes(), blank(profile.knowledgeLevel()), writeList(profile.learningStyles()),
-        writeList(profile.preferredStudyPeriods()), profile.personalizationEnabled(), profile.answerDetail(),
-        profile.practicalExamples(), profile.codeExamples(), profile.reviewQuestions(), profile.adaptiveDifficulty());
-    return ApiResponse.ok(learning(request).data());
+  public ApiResponse<LearningProfileVO> saveLearning(HttpServletRequest request, @Valid @RequestBody LearningProfileUpdateDTO profile) {
+    return ApiResponse.ok(learningProfiles.save(current.require(request), profile));
   }
 
   @GetMapping("/preferences")
@@ -255,7 +238,7 @@ public class UserProfileController {
     return jdbc.query("SELECT * FROM studyflow_user_preferences WHERE user_id=?", (r, n) ->
         new UserPreferences(r.getString("theme"), r.getString("language"), r.getString("timezone"),
             r.getInt("font_size"), r.getString("default_model_id"), r.getBoolean("notification_enabled"),
-            r.getBoolean("email_notification"), r.getBoolean("qq_notification")), current.require(request))
+            r.getString("notification_options")!=null && r.getBoolean("email_notification"), false), current.require(request))
         .stream().findFirst().map(ApiResponse::ok).orElseGet(() -> ApiResponse.ok(UserPreferences.defaults()));
   }
 
@@ -267,39 +250,15 @@ public class UserProfileController {
     if (value.fontSize() < 12 || value.fontSize() > 20) throw ApiException.invalid("字号应在 12～20 之间");
     try { ZoneId.of(value.timezone()); } catch (Exception e) { throw ApiException.invalid("时区格式无效"); }
     long user = current.require(request);
-    if (value.defaultModelId() != null && jdbc.query("""
-        SELECT m.id FROM ai_models m JOIN ai_providers p ON p.id=m.provider_id WHERE p.user_id=? AND m.id=?
-        """, (r, n) -> r.getString(1), user, value.defaultModelId()).isEmpty()) throw ApiException.missing();
+    if (value.defaultModelId() != null) models.available(user, value.defaultModelId());
     jdbc.update("""
-        INSERT INTO studyflow_user_preferences(user_id,theme,language,timezone,font_size,default_model_id,notification_enabled,email_notification,qq_notification)
-        VALUES(?,?,?,?,?,?,?,?,?)
+        INSERT INTO studyflow_user_preferences(user_id,theme,language,timezone,font_size,default_model_id)
+        VALUES(?,?,?,?,?,?)
         ON DUPLICATE KEY UPDATE theme=VALUES(theme),language=VALUES(language),timezone=VALUES(timezone),
-        font_size=VALUES(font_size),default_model_id=VALUES(default_model_id),notification_enabled=VALUES(notification_enabled),
-        email_notification=VALUES(email_notification),qq_notification=VALUES(qq_notification)
-        """, user, value.theme(), value.language(), value.timezone(), value.fontSize(), value.defaultModelId(),
-        value.notificationEnabled(), value.emailNotification(), value.qqNotification());
+        font_size=VALUES(font_size),default_model_id=VALUES(default_model_id)
+        """, user, value.theme(), value.language(), value.timezone(), value.fontSize(), value.defaultModelId());
     return ApiResponse.ok(preferences(request).data());
   }
-
-  private List<String> readList(String raw) {
-    try { return raw == null ? List.of() : json.readValue(raw, new TypeReference<>() {}); }
-    catch (JsonProcessingException e) { throw new ApiException(500, "PROFILE_DATA_INVALID", "学习档案数据无法读取"); }
-  }
-
-  private String writeList(List<String> list) {
-    try { return json.writeValueAsString(list == null ? List.of() : list); }
-    catch (JsonProcessingException e) { throw new IllegalStateException("Unable to serialize a validated list", e); }
-  }
-
-  private void validateList(List<String> list, String label) {
-    if (list.size() > 20 || list.stream().anyMatch(value -> value == null || value.strip().isEmpty() || value.codePointCount(0, value.length()) > 30 || value.codePoints().anyMatch(Character::isISOControl))) {
-      throw ApiException.invalid(label + "数据无效，每项限 30 个字符且最多 20 项");
-    }
-  }
-
-  private String blank(String value) { return value == null || value.isBlank() ? null : value.strip(); }
-
-  private String text(String value) { return value == null ? "" : value; }
 
   private String mask(String value) {
     if (value == null || value.isBlank()) return null;
@@ -314,25 +273,12 @@ public class UserProfileController {
   public record EmailChange(@NotBlank @Size(max=512) String currentPassword, @Email @NotBlank @Size(max=255) String newEmail) {}
   public record EmailConfirmation(@NotBlank @Size(max=36) String requestId, @NotBlank @Pattern(regexp="[0-9]{6}") String code) {}
   public record ExportRequest(List<String> types, String format) {}
-  public record DataDelete(String type, String scope) {}
-  public record DeletionRequest(@NotBlank String currentPassword) {}
-  public record DeletionConfirmation(@NotBlank String requestId, @NotBlank String confirmation) {}
-  public record LearningProfile(String school,String educationLevel,String major,String grade,List<String> learningDirections,
-      List<String> learningGoals,String goalDescription,Integer dailyTargetMinutes,String knowledgeLevel,
-      List<String> learningStyles,List<String> preferredStudyPeriods,boolean personalizationEnabled,String answerDetail,
-      boolean practicalExamples,boolean codeExamples,boolean reviewQuestions,boolean adaptiveDifficulty) {
-    public LearningProfile {
-      learningDirections = learningDirections == null ? List.of() : List.copyOf(learningDirections);
-      learningGoals = learningGoals == null ? List.of() : List.copyOf(learningGoals);
-      learningStyles = learningStyles == null ? List.of() : List.copyOf(learningStyles);
-      preferredStudyPeriods = preferredStudyPeriods == null ? List.of() : List.copyOf(preferredStudyPeriods);
-      answerDetail = answerDetail == null ? "balanced" : answerDetail;
-    }
-    static LearningProfile empty() { return new LearningProfile("","","","",List.of(),List.of(),"",null,"",List.of(),List.of(),false,"balanced",false,false,false,false); }
-  }
+  public record DataDelete(String type, String scope, String confirmation) {}
+  public record DeletionRequest(@NotBlank @Size(max=512) String currentPassword) {}
+  public record DeletionConfirmation(@NotBlank @Size(min=36,max=36) String requestId, @NotBlank @Size(max=16) String confirmation) {}
   public record UserPreferences(String theme,String language,String timezone,int fontSize,String defaultModelId,
       boolean notificationEnabled,boolean emailNotification,boolean qqNotification) {
-    static UserPreferences defaults() { return new UserPreferences("system","zh-CN","Asia/Shanghai",14,null,true,true,false); }
+    static UserPreferences defaults() { return new UserPreferences("system","zh-CN","Asia/Shanghai",14,null,true,false,false); }
   }
   public record BindingView(String id,String platform,String status,String maskedIdentifier,java.time.Instant boundAt) {}
 }

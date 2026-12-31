@@ -1,0 +1,38 @@
+<configuration>
+  <springProperty scope="context" name="app" source="spring.application.name" defaultValue="studyflow-backend"/>
+  <springProperty name="dir" source="studyflow.logging.directory" defaultValue="./logs"/>
+  <springProperty name="days" source="studyflow.logging.max-history" defaultValue="5"/>
+  <springProperty name="size" source="studyflow.logging.max-file-size" defaultValue="50MB"/>
+  <springProperty name="cap" source="studyflow.logging.total-size-cap" defaultValue="1GB"/>
+  <springProperty name="level" source="studyflow.logging.level" defaultValue="INFO"/>
+  <springProperty name="startupLevel" source="studyflow.logging.startup-console-level" defaultValue="INFO"/>
+  <appender name="STARTUP" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><charset>UTF-8</charset><pattern>%d{HH:mm:ss.SSS} %level %msg%n%nopex</pattern></encoder>
+  </appender>
+  <appender name="DIAGNOSTICS" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <filter class="ch.qos.logback.classic.filter.ThresholdFilter"><level>WARN</level></filter>
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <charset>UTF-8</charset>
+      <layout class="com.studyflow.logging.SafeLayout"/>
+    </encoder>
+  </appender>
+  <appender name="FILES" class="com.studyflow.logging.RuntimeFiles">
+    <directory>${dir}</directory><history>${days}</history>
+    <maxFileSize>${size}</maxFileSize><totalSizeCap>${cap}</totalSizeCap>
+  </appender>
+  <appender name="ASYNC" class="ch.qos.logback.classic.AsyncAppender">
+    <queueSize>4096</queueSize><discardingThreshold>0</discardingThreshold>
+    <neverBlock>false</neverBlock><maxFlushTime>0</maxFlushTime>
+    <appender-ref ref="FILES"/>
+  </appender>
+  <logger name="runtime" level="${level}"/>
+  <logger name="runtime.app.com.studyflow.logging.StartupLogging" level="INFO"/>
+  <logger name="startup.summary" level="${startupLevel}" additivity="false">
+    <appender-ref ref="STARTUP"/>
+  </logger>
+  <logger name="org.apache.hc" level="WARN"/>
+  <logger name="org.springframework.jdbc" level="WARN"/>
+  <logger name="org.mybatis" level="WARN"/>
+  <root level="WARN"><appender-ref ref="DIAGNOSTICS"/><appender-ref ref="ASYNC"/></root>
+</configuration>

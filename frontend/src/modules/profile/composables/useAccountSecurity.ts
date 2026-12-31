@@ -22,5 +22,12 @@ export function useAccountSecurity() {
     try { requireProfileBackend(); await profileApi.revokeSession(session.id); sessions.value = sessions.value.filter(v => v.id !== session.id); ui.notify('该设备已退出登录'); }
     catch (e) { error.value = errorText(e); } finally { revoking.value = ''; }
   }
-  return { sessions, history, loading, historyLoading, error, historyError, page, total, revoking, load, loadHistory, revoke };
+  async function revokeOthers() {
+    if (revoking.value || !await ui.confirm({ title: '退出其他所有设备？', message: '仅保留当前会话，其他设备需要重新登录。', confirmText: '退出其他设备', danger: true })) return;
+    revoking.value = 'others';
+    try { requireProfileBackend(); await profileApi.revokeOthers(); await load(); ui.notify('其他设备已退出登录'); }
+    catch (e) { error.value = errorText(e); }
+    finally { revoking.value = ''; }
+  }
+  return { sessions, history, loading, historyLoading, error, historyError, page, total, revoking, load, loadHistory, revoke, revokeOthers };
 }

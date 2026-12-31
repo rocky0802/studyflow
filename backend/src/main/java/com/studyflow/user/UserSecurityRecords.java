@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserSecurityRecords {
+  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher publisher;
   private final JdbcTemplate jdbc;
   private final UserRepository users;
 
@@ -40,7 +41,12 @@ public class UserSecurityRecords {
     }
   }
 
-  public void audit(long userId, String event) { record(userId, event, null, null); }
+  public void audit(long userId, String event) {
+    record(userId, event, null, null);
+    if(java.util.Set.of("PASSWORD_CHANGED","EMAIL_CHANGED","EMAIL_VERIFIED","QQ_UNBOUND").contains(event))
+      publisher.publishEvent(new com.studyflow.notification.event.Notice(userId,
+          com.studyflow.notification.event.NoticeKind.valueOf(event),null,UUID.randomUUID().toString()));
+  }
 
   public void login(long userId, boolean success, String device, String address) {
     String masked = address != null && address.matches("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}")

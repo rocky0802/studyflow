@@ -1,5 +1,6 @@
-/* Inherits the message size so the reading preference scales content only. */
+/* Inherits the surrounding reading size unless this is an AI message. */
 .markdown-body{min-width:0;max-width:100%;font-size:inherit;font-weight:var(--font-weight-normal);line-height:var(--line-height-relaxed);letter-spacing:var(--letter-spacing-normal);overflow-wrap:anywhere}
+.chat-reading{font-size:var(--chat-font-size);line-height:var(--line-height-relaxed)}
 .markdown-body>:first-child{margin-top:0}.markdown-body>:last-child{margin-bottom:0}
 .markdown-body :is(p,ul,ol,blockquote,pre,.markdown-table){margin:0 0 var(--space-4)}
 .markdown-body :is(h1,h2,h3,h4,h5,h6){margin:var(--space-6) 0 var(--space-3);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight);letter-spacing:var(--letter-spacing-normal);overflow-wrap:anywhere}

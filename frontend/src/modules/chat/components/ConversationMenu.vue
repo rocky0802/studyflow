@@ -60,7 +60,7 @@ onUnmounted(() => { document.removeEventListener('pointerdown', outside); docume
       <div class="conversation-menu-divider"></div>
       <button type="button" role="menuitem" class="danger" @click="showDialog('delete')"><AppIcon name="trash" :size="16" />删除对话</button>
     </div>
-    <dialog ref="dialog" class="conversation-dialog" :aria-labelledby="`${id}-title`" @close="trigger?.focus()" @click="event => { if (event.target === dialog) dialog?.close(); }">
+    <dialog ref="dialog" v-dialog-overlay class="conversation-dialog" :aria-labelledby="`${id}-title`" @close="trigger?.focus()">
       <form @submit.prevent="submit">
         <span v-if="action === 'delete'" class="dialog-danger-icon"><AppIcon name="trash" :size="20" /></span>
         <h3 :id="`${id}-title`">{{ dialogTitle }}</h3>

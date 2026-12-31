@@ -1,4 +1,4 @@
-export type RecordingStatus = 'idle' | 'requesting' | 'recording' | 'paused' | 'saving' | 'completed' | 'error';
+export type RecordingStatus = 'idle' | 'requesting' | 'recording' | 'paused' | 'saving' | 'completed' | 'save-failed' | 'error';
 export type RecordingScene = '课堂学习' | '学术讲座' | '科研讨论' | '小组学习' | '个人学习' | '其他场景';
 
 export interface RecordingBookmark {
@@ -22,7 +22,23 @@ export interface RecordingRecord {
   audioUrl?: string;
   bookmarks: RecordingBookmark[];
   transcriptionStatus: 'unavailable' | 'waiting' | 'processing' | 'completed' | 'failed';
-  summaryStatus: 'unavailable' | 'waiting' | 'completed' | 'failed';
+  summaryStatus: 'unavailable' | 'waiting' | 'processing' | 'completed' | 'failed';
+  language?: string;
+  detailPending?: boolean;
+  transcriptText?: string;
+  transcriptLanguage?: string;
+  summaryText?: string;
+  pointsText?: string;
+  outlineText?: string;
+  hasAiResults?: boolean;
+  hasTranscript?: boolean;
+  noteId?: string;
+  taskType?: 'transcription' | 'summary' | 'points' | 'outline';
+  lastError?: string;
+  asrModel?: string;
+  textModel?: string;
+  elapsedMs?: number;
+  updatedAt?: string;
 }
 
 export interface RecordingDraft {
@@ -31,6 +47,7 @@ export interface RecordingDraft {
   scene: RecordingScene;
   language: string;
   realtimeTranscription: boolean;
+  cloudSave?: boolean;
   autoTranscription: boolean;
   autoSummary: boolean;
 }

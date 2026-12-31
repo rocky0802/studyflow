@@ -1,50 +1,63 @@
 <script setup lang="ts">
+import { BUSINESS_TIME_LABEL } from '@/shared/utils/businessTime';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import packageInfo from '../../../../package.json';
 import AppIcon from '@/shared/components/AppIcon.vue';
+import { useProviderStore } from '@/modules/provider/stores/provider.store';
+import type { Operation } from '@/modules/provider/types/provider.types';
 import SettingsItem from '../components/SettingsItem.vue';
 import SettingsSection from '../components/SettingsSection.vue';
+import AgentPreferences from '../components/AgentPreferences.vue';
+import { modelDefaults } from '../api/settings.api';
 import SettingsSidebar from '../components/SettingsSidebar.vue';
 import ThemePreview from '../components/ThemePreview.vue';
 import WeatherPreferences from '../components/WeatherPreferences.vue';
-import { saveSettingsMock } from '../api/settings.api';
-import { normalizeImportedSettings, useSettingsStore } from '../stores/settings.store';
-import type { AppSettings, ThemeMode } from '../types/settings.types';
+import NotificationPreferences from '../components/NotificationPreferences.vue';
+import ChatToolSettings from '../components/ChatToolSettings.vue';
+import LearningPanel from '../components/LearningPanel.vue';
+import BrowserPermissions from '../components/BrowserPermissions.vue';
+import { useSettingsStore } from '../stores/settings.store';
+import { deviceSettings, parseDeviceSettings } from '../utils/deviceSettings';
+import type { ThemeMode } from '../types/settings.types';
 import '../styles/settings.css';
 
-type SectionId = 'general' | 'appearance' | 'models' | 'chat' | 'learning' | 'notifications' | 'storage' | 'privacy' | 'about';
-type PermissionState = 'checking' | 'granted' | 'denied' | 'prompt' | 'unsupported';
-type SettingModel = { id: string; name: string; type: string; capabilities?: string[]; enabled?: boolean };
+type SectionId = 'general' | 'appearance' | 'models' | 'chat' | 'search' | 'learning' | 'notifications' | 'storage' | 'privacy' | 'about';
 
-const categories: Array<{ id: SectionId; label: string; icon: 'settings' | 'sun' | 'layers' | 'message' | 'book' | 'bell' | 'file' | 'lock' | 'info' }> = [
+const categories: Array<{ id: SectionId; label: string; icon: 'settings' | 'sun' | 'layers' | 'message' | 'globe' | 'book' | 'bell' | 'file' | 'lock' | 'info' }> = [
   { id: 'general', label: '通用设置', icon: 'settings' }, { id: 'appearance', label: '外观设置', icon: 'sun' }, { id: 'models', label: '模型偏好', icon: 'layers' },
-  { id: 'chat', label: '对话设置', icon: 'message' }, { id: 'learning', label: '学习偏好', icon: 'book' }, { id: 'notifications', label: '通知设置', icon: 'bell' },
+  { id: 'chat', label: '对话设置', icon: 'message' }, { id: 'search', label: '联网搜索', icon: 'globe' }, { id: 'learning', label: '学习偏好', icon: 'book' }, { id: 'notifications', label: '通知设置', icon: 'bell' },
   { id: 'storage', label: '存储与数据', icon: 'file' }, { id: 'privacy', label: '隐私与安全', icon: 'lock' }, { id: 'about', label: '关于软件', icon: 'info' }
 ];
 const modelPreferences = [
-  { key: 'chat', label: '默认聊天模型', types: ['chat'] }, { key: 'vision', label: '默认视觉模型', types: ['vision', 'chat'] },
-  { key: 'embedding', label: '默认 Embedding 模型', types: ['embedding'] }, { key: 'rerank', label: '默认 Rerank 模型', types: ['rerank'] },
-  { key: 'asr', label: '默认 ASR 模型', types: ['asr'] }, { key: 'ocr', label: '默认 OCR 模型', types: ['ocr'] },
-  { key: 'summary', label: '默认知识总结模型', types: ['chat'] }, { key: 'bot', label: '默认 QQ Bot 模型', types: ['chat'] }, { key: 'scheduler', label: '默认定时任务模型', types: ['chat'] }
+  { key: 'chat', label: '默认聊天模型', types: ['chat'] }, { key: 'vision', label: '默认视觉模型', types: ['vision'] },
+  { key: 'image', label: '默认图像生成模型', types: ['generate'] },
+  { key: 'embedding', label: '默认 Embedding 模型', types: ['embedding'] }, { key: 'rerank', label: '默认 Rerank 模型（可选）', types: ['rerank'] },
+  { key: 'asr', label: '默认 ASR 模型', types: ['asr'] }, { key: 'ocr', label: '默认 OCR 模型（可选）', types: ['ocr'] }
 ] as const;
 const colors = ['#5c70e8', '#7962d9', '#128b83', '#d47945', '#d95773', '#427ea8'];
 const route = useRoute();
 const router = useRouter();
 const store = useSettingsStore();
 const settings = store.settings;
-const activeSection = ref<SectionId>('general');
+const activeSection = computed(() => categories.find(category => category.id === route.query.section)?.id ?? 'general');
 const searchQuery = ref('');
 const toast = ref('');
-const businessSaved = ref(false);
-const modal = ref<'cache' | 'reset' | 'import' | null>(null);
+const privacyOpen = ref(false);
 const importInput = ref<HTMLInputElement | null>(null);
-const browserPermission = ref<PermissionState>('checking');
-const microphonePermission = ref<PermissionState>('checking');
-const cameraPermission = ref<PermissionState>('checking');
-const configuredModels = ref<SettingModel[]>([]);
-const initialBusinessJson = ref('');
-const cacheSize = ref(0);
+const modelStore = useProviderStore();
+const modelsReady=ref(false), modelsBusy=ref(false);
+async function syncModels(save=false){
+  if(modelsBusy.value || save&&!modelsReady.value)return;
+  modelsBusy.value=true;
+  try {
+    const data=await modelDefaults(save?settings.modelPreferences:undefined);
+    for(const {key} of modelPreferences)settings.modelPreferences[key]=data[key]??'';
+    modelsReady.value=true;
+    if(save){await modelStore.refresh();notify('模型偏好已保存至当前账号');}
+  }catch(e){notify((e as Error).message);}
+  finally{modelsBusy.value=false;}
+}
 let toastTimer: number | undefined;
 
 const filteredCategories = computed(() => {
@@ -52,14 +65,8 @@ const filteredCategories = computed(() => {
   return query ? categories.filter(category => category.label.toLowerCase().includes(query)) : categories;
 });
 const selectedCategory = computed(() => categories.find(category => category.id === activeSection.value) || categories[0]);
-const businessJson = computed(() => JSON.stringify({ modelPreferences: settings.modelPreferences, chat: settings.chat, learning: settings.learning, notifications: settings.notifications }));
-const hasUnsavedBusinessSettings = computed(() => businessJson.value !== initialBusinessJson.value);
-const notificationPermissionLabel = computed(() => permissionLabel(browserPermission.value));
-const permissionColors: Record<PermissionState, string> = { checking: 'neutral', granted: 'success', denied: 'danger', prompt: 'neutral', unsupported: 'neutral' };
-
 function selectCategory(id: string) {
-  activeSection.value = id as SectionId;
-  router.replace({ query: { ...route.query, section: id } });
+  void router.replace({ query: { ...route.query, section: id === 'general' ? undefined : id } });
 }
 
 function notify(message: string) {
@@ -68,83 +75,12 @@ function notify(message: string) {
   toastTimer = window.setTimeout(() => { toast.value = ''; }, 2600);
 }
 
-function permissionLabel(permission: PermissionState) {
-  return ({ checking: '读取中', granted: '已授权', denied: '已拒绝', prompt: '尚未授权', unsupported: '浏览器不支持查询' })[permission];
-}
-
-async function refreshPermissions() {
-  browserPermission.value = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission === 'default' ? 'prompt' : Notification.permission;
-  if (!navigator.permissions?.query) {
-    microphonePermission.value = 'unsupported';
-    cameraPermission.value = 'unsupported';
-    return;
-  }
-  const queryPermission = async (name: PermissionName): Promise<PermissionState> => {
-    try {
-      const result = await navigator.permissions.query({ name });
-      return result.state;
-    } catch {
-      return 'unsupported';
-    }
-  };
-  microphonePermission.value = await queryPermission('microphone' as PermissionName);
-  cameraPermission.value = await queryPermission('camera' as PermissionName);
-}
-
-async function requestBrowserNotifications() {
-  if (typeof Notification === 'undefined') {
-    settings.notifications.browser = false;
-    notify('当前浏览器不支持通知');
-    return;
-  }
-  const permission = await Notification.requestPermission();
-  browserPermission.value = permission === 'default' ? 'prompt' : permission;
-  settings.notifications.browser = permission === 'granted';
-  notify(permission === 'granted' ? '浏览器通知已授权' : permission === 'denied' ? '浏览器通知被拒绝，可在浏览器设置中修改' : '尚未授权浏览器通知');
-}
-
-function readConfiguredModels() {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem('studyflow.models.v1') || '[]');
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((model): model is SettingModel => Boolean(model && typeof model === 'object' && 'id' in model && 'name' in model && 'type' in model));
-  } catch {
-    return [];
-  }
-}
-
-function modelsFor(types: readonly string[]) {
-  return configuredModels.value.filter(model => model.enabled !== false && (types.includes(model.type.toLowerCase()) || model.capabilities?.some(capability => types.includes(capability.toLowerCase()))));
-}
-
-function countCache() {
-  const prefixes = ['studyflow.chat.', 'studyflow.knowledge.', 'studyflow.recording.', 'studyflow.ocr.', 'studyflow.notes.'];
-  let bytes = 0;
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (key && prefixes.some(prefix => key.startsWith(prefix))) bytes += (key.length + (localStorage.getItem(key)?.length || 0)) * 2;
-  }
-  return bytes;
-}
-
-const formattedCacheSize = computed(() => cacheSize.value < 1024 ? `${cacheSize.value} B` : cacheSize.value < 1024 ** 2 ? `${(cacheSize.value / 1024).toFixed(1)} KB` : `${(cacheSize.value / 1024 ** 2).toFixed(2)} MB`);
-
-function clearAppCache() {
-  const prefixes = ['studyflow.chat.', 'studyflow.knowledge.', 'studyflow.recording.', 'studyflow.ocr.', 'studyflow.notes.'];
-  const keys: string[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (key && prefixes.some(prefix => key.startsWith(prefix))) keys.push(key);
-  }
-  keys.forEach(key => localStorage.removeItem(key));
-  cacheSize.value = 0;
-  modal.value = null;
-  notify(`已清除 ${keys.length} 项应用缓存`);
+function modelsFor(types: readonly (Operation | 'ocr')[]) {
+  return modelStore.available(types[0] === 'ocr' ? 'vision' : types[0]).map(m => ({id:m.id,name:m.displayName}));
 }
 
 function exportSettings() {
-  const safeSettings = JSON.parse(JSON.stringify(settings)) as AppSettings;
-  const blob = new Blob([JSON.stringify(safeSettings, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(deviceSettings(settings), null, 2)], { type: 'application/json' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = 'studyflow-settings-v1.json';
@@ -153,28 +89,16 @@ function exportSettings() {
   notify('设置文件已导出');
 }
 
-function validImportedSettings(value: unknown): value is AppSettings {
-  if (!value || typeof value !== 'object') return false;
-  const data = value as Partial<AppSettings>;
-  const validSections = ['general', 'appearance', 'modelPreferences', 'chat', 'learning', 'notifications'].every(key => {
-    const section = data[key as keyof AppSettings];
-    return Boolean(section && typeof section === 'object' && !Array.isArray(section));
-  });
-  return data.version === 1 && validSections;
-}
-
 async function importSettings(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const value: unknown = JSON.parse(await file.text());
-    if (!validImportedSettings(value)) throw new Error('文件版本或设置结构不匹配');
-    const imported = normalizeImportedSettings(value);
-    Object.assign(settings, imported);
+    if (file.size > 64 * 1024) throw new Error('本机设置文件不能超过 64 KB。');
+    const imported = parseDeviceSettings(JSON.parse(await file.text()));
+    if (!window.confirm('应用此文件中的本机首页和外观设置？不会修改账号数据。')) return;
+    Object.assign(settings.general, imported.general);
+    Object.assign(settings.appearance, imported.appearance);
     store.persistSettings();
-    await saveSettingsMock(settings);
-    initialBusinessJson.value = businessJson.value;
-    modal.value = null;
     notify('设置已导入并应用');
   } catch (error) {
     notify(error instanceof Error ? error.message : '设置文件读取失败');
@@ -183,40 +107,16 @@ async function importSettings(event: Event) {
   }
 }
 
-async function saveBusinessSettings() {
-  try {
-    await saveSettingsMock(settings);
-    initialBusinessJson.value = businessJson.value;
-    businessSaved.value = true;
-    notify('已在本次页面会话中保存演示设置');
-  } catch {
-    notify('设置保存失败');
-  }
-}
-
-async function confirmReset() {
-  store.resetSettings();
-  await saveSettingsMock(settings);
-  initialBusinessJson.value = businessJson.value;
-  modal.value = null;
-  notify('已恢复默认设置');
-}
-
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') modal.value = null;
+  if (event.key === 'Escape') privacyOpen.value = false;
 }
-
-watch(() => route.query.section, section => {
-  if (typeof section === 'string' && categories.some(category => category.id === section)) activeSection.value = section as SectionId;
-}, { immediate: true });
 
 watch(() => settings.general.defaultHome, home => localStorage.setItem('studyflow.default-home', home), { immediate: true });
 
 onMounted(() => {
-  configuredModels.value = readConfiguredModels();
-  initialBusinessJson.value = businessJson.value;
-  cacheSize.value = countCache();
-  void refreshPermissions();
+  void store.syncChatSettings().catch(error => notify(error instanceof Error ? error.message : '对话设置读取失败'));
+  void modelStore.initialize();
+  void syncModels();
   window.addEventListener('keydown', keydown);
 });
 
@@ -233,13 +133,13 @@ onUnmounted(() => {
     <div class="settings-layout">
       <SettingsSidebar :active="activeSection" :items="filteredCategories" @select="selectCategory" />
       <main class="settings-content">
-        <header class="settings-content-heading"><div><p>{{ selectedCategory.label }}</p><h2>{{ selectedCategory.label }}</h2></div><span v-if="['models', 'chat', 'learning', 'notifications'].includes(activeSection)" class="business-badge">{{ businessSaved ? '演示设置已保存 · 当前会话' : '后端保存接口待接入' }}</span></header>
+        <header class="settings-content-heading"><div><p>{{ selectedCategory.label }}</p><h2>{{ selectedCategory.label }}</h2></div></header>
 
         <template v-if="activeSection === 'general'">
           <WeatherPreferences />
           <SettingsSection title="基本偏好" description="设置 StudyFlow 的基础使用方式。">
             <SettingsItem title="界面语言" description="当前仅提供简体中文界面。"><select v-model="settings.general.language" aria-label="界面语言"><option value="zh-CN">简体中文</option><option value="en-US" disabled>English（暂未提供）</option></select></SettingsItem>
-            <SettingsItem title="系统时区" description="用于学习记录和任务时间的展示。"><select v-model="settings.general.timezone" aria-label="系统时区"><option value="Asia/Shanghai">中国标准时间（上海）</option><option value="Asia/Hong_Kong">香港</option><option value="Asia/Tokyo">东京</option><option value="UTC">UTC</option></select></SettingsItem>
+            <SettingsItem title="时间显示" description="学习记录和任务时间统一以北京时间展示，不改变已有任务的执行规则。"><span>{{ BUSINESS_TIME_LABEL }}</span></SettingsItem>
             <SettingsItem title="默认首页" description="登录后打开的页面。"><select v-model="settings.general.defaultHome" aria-label="默认首页"><option value="/chat">AI 智能对话</option><option value="/dashboard">学习工作台</option></select></SettingsItem>
             <SettingsItem title="恢复上次访问页面" description="登录后返回最近访问的业务页面。"><button class="switch" type="button" role="switch" :aria-checked="settings.general.restoreLastPage" @click="settings.general.restoreLastPage = !settings.general.restoreLastPage"><i></i></button></SettingsItem>
             <SettingsItem title="删除前确认" description="此偏好将在删除操作接入后生效。"><button class="switch" type="button" role="switch" :aria-checked="settings.general.confirmDelete" @click="settings.general.confirmDelete = !settings.general.confirmDelete"><i></i></button></SettingsItem>
@@ -250,8 +150,8 @@ onUnmounted(() => {
           <SettingsSection title="主题" description="主题会立即作用于整个 StudyFlow 工作区，并保存在本机。">
             <div class="theme-previews"><ThemePreview v-for="mode in (['light', 'dark', 'system'] as ThemeMode[])" :key="mode" :mode="mode" :active="settings.appearance.theme === mode" @select="store.setTheme" /></div>
             <SettingsItem title="强调色" description="应用于导航选中状态和主要操作。"><div class="accent-picker"><button v-for="color in colors" :key="color" type="button" :style="{ '--swatch': color }" :aria-label="`强调色 ${color}`" :aria-pressed="settings.appearance.accentColor === color" :class="{ active: settings.appearance.accentColor === color }" @click="settings.appearance.accentColor = color"></button><input v-model="settings.appearance.accentColor" type="color" aria-label="自定义强调色" /></div></SettingsItem>
-            <SettingsItem title="界面字体大小" description="默认 14px，调整导航、标题与控件字号。"><div class="range-setting"><input v-model.number="settings.appearance.fontSize" type="range" min="14" max="20" aria-label="界面字体大小" /><output>{{ settings.appearance.fontSize }} px</output></div></SettingsItem>
-            <SettingsItem title="聊天内容字号" description="仅调整消息正文与 Markdown，不改变导航、按钮或输入框。"><select v-model.number="settings.appearance.chatFontSize" aria-label="聊天内容字号"><option :value="14">紧凑 · 14px</option><option :value="16">标准 · 16px</option><option :value="18">舒适 · 18px</option><option :value="20">大字体 · 20px</option></select></SettingsItem>
+            <SettingsItem title="界面字体大小" description="12～20px，默认 14px。调整导航、文档、笔记、表格与控件。"><div class="range-setting"><input v-model.number="settings.appearance.fontSize" type="range" min="12" max="20" step="1" aria-label="界面字体大小" /><output>{{ settings.appearance.fontSize }} px</output></div></SettingsItem>
+            <SettingsItem title="聊天内容字号" description="调整对话与知识问答的消息正文，不改变导航、按钮或输入框。"><select v-model.number="settings.appearance.chatFontSize" aria-label="聊天内容字号"><option :value="14">紧凑 · 14px</option><option :value="16">标准 · 16px</option><option :value="18">舒适 · 18px</option><option :value="20">大字体 · 20px</option></select></SettingsItem>
             <SettingsItem title="紧凑布局" description="减少导航与列表项目之间的间距。"><button class="switch" type="button" role="switch" :aria-checked="settings.appearance.compactLayout" @click="settings.appearance.compactLayout = !settings.appearance.compactLayout"><i></i></button></SettingsItem>
             <SettingsItem title="侧边栏默认展开" description="修改后立即更新主导航显示状态。"><button class="switch" type="button" role="switch" :aria-checked="settings.appearance.sidebarDefaultExpanded" @click="settings.appearance.sidebarDefaultExpanded = !settings.appearance.sidebarDefaultExpanded"><i></i></button></SettingsItem>
             <SettingsItem title="界面动画" description="关闭后将减少转场和加载动画。"><button class="switch" type="button" role="switch" :aria-checked="settings.appearance.animations" @click="settings.appearance.animations = !settings.appearance.animations"><i></i></button></SettingsItem>
@@ -260,97 +160,77 @@ onUnmounted(() => {
         </template>
 
         <template v-else-if="activeSection === 'models'">
-          <SettingsSection title="默认模型" description="模型从模型服务模块读取；当前尚无已配置模型。">
-            <SettingsItem v-for="preference in modelPreferences" :key="preference.key" :title="preference.label" description="用于后续对应学习能力。"><div class="model-select-wrap"><select v-model="settings.modelPreferences[preference.key]" :disabled="modelsFor(preference.types).length === 0" :aria-label="preference.label"><option value="">{{ modelsFor(preference.types).length ? '选择模型' : '暂无已配置模型' }}</option><option v-for="model in modelsFor(preference.types)" :key="model.id" :value="model.id">{{ model.name }}</option></select><RouterLink to="/providers" class="inline-link">配置模型 <AppIcon name="external" :size="13" /></RouterLink></div></SettingsItem>
+          <SettingsSection title="默认模型" description="用于新对话和未指定模型的业务。智能体和提示词优化跟随当前对话，独立 OCR 未指定时使用视觉模型。">
+            <SettingsItem v-for="p in modelPreferences" :key="p.key" :title="p.label"><div class="model-select-wrap">
+              <select v-model="settings.modelPreferences[p.key]" :disabled="!modelsReady||modelsBusy" :aria-label="p.label">
+                <option value="">未指定</option>
+                <option v-if="settings.modelPreferences[p.key]&&!modelsFor(p.types).some(m=>m.id===settings.modelPreferences[p.key])" :value="settings.modelPreferences[p.key]" disabled>已选模型不可用</option>
+                <option v-for="m in modelsFor(p.types)" :key="m.id" :value="m.id">{{ m.name }}</option>
+              </select><RouterLink to="/providers" class="inline-link">配置模型 <AppIcon name="external" :size="13" /></RouterLink>
+            </div></SettingsItem>
+            <button class="secondary-button" type="button" :disabled="modelsBusy" @click="syncModels(modelsReady)">{{modelsBusy?'正在处理…':modelsReady?'保存模型偏好':'重新加载'}}</button>
           </SettingsSection>
         </template>
 
+        <ChatToolSettings v-else-if="activeSection === 'search'" key="search" section="search" />
+
         <template v-else-if="activeSection === 'chat'">
-          <SettingsSection title="发送与生成" description="偏好已可编辑；当前聊天回复为演示行为，尚未连接流式 AI API。">
-            <SettingsItem title="发送快捷键" description="聊天输入框的快捷键联动待接入。"><select v-model="settings.chat.sendShortcut"><option value="enter">Enter 发送</option><option value="ctrl-enter">Ctrl + Enter 发送</option></select></SettingsItem>
-            <SettingsItem title="默认流式输出" description="后端 SSE 接口尚未连接。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.streaming" @click="settings.chat.streaming = !settings.chat.streaming"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="自动生成会话标题" description="会话管理模块尚未实现。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.autoTitle" @click="settings.chat.autoTitle = !settings.chat.autoTitle"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
+          <ChatToolSettings key="optimizer" section="optimizer"/>
+          <AgentPreferences />
+          <SettingsSection title="发送与生成" description="快捷键立即生效；保存的请求偏好用于后续生成。">
+            <SettingsItem title="发送快捷键" description="支持中文输入法组合输入。"><select v-model="settings.chat.sendShortcut"><option value="enter">Enter 发送</option><option value="ctrl-enter">Ctrl + Enter 发送</option></select></SettingsItem>
+            <SettingsItem title="默认流式输出" description="普通文本对话开启时逐段显示，关闭后等待模型返回完整回复。智能体工具调用独立运行。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.streaming" @click="settings.chat.streaming = !settings.chat.streaming"><i></i></button></SettingsItem>
+            <SettingsItem title="自动生成会话标题" description="使用普通文本对话的首条消息作为标题。关闭后保留默认标题，可手动重命名。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.autoTitle" @click="settings.chat.autoTitle = !settings.chat.autoTitle"><i></i></button></SettingsItem>
           </SettingsSection>
-          <SettingsSection title="消息显示" description="渲染和使用统计展示选项将在真实聊天模块接入。">
-            <SettingsItem title="Markdown 渲染" description="支持代码块、列表等内容的格式化显示。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.markdown" @click="settings.chat.markdown = !settings.chat.markdown"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="数学公式渲染" description="KaTeX 尚未安装到当前项目。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.math" @click="settings.chat.math = !settings.chat.math"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="代码语法高亮" description="Highlight.js 尚未安装到当前项目。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.codeHighlight" @click="settings.chat.codeHighlight = !settings.chat.codeHighlight"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="显示模型名称" description="真实模型调用尚未接入。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.showModel" @click="settings.chat.showModel = !settings.chat.showModel"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="显示 Token 用量" description="后端暂未提供 Token 用量数据。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.showTokens" @click="settings.chat.showTokens = !settings.chat.showTokens"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="显示响应耗时" description="后端暂未提供响应时间数据。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.showLatency" @click="settings.chat.showLatency = !settings.chat.showLatency"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
+          <SettingsSection title="消息显示" description="调整 AI 消息的显示方式，不会改写已保存的正文。">
+            <SettingsItem title="Markdown 渲染" description="支持代码块、列表等内容的格式化显示。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.markdown" @click="settings.chat.markdown = !settings.chat.markdown"><i></i></button></SettingsItem>
+            <SettingsItem title="数学公式渲染" description="开启 Markdown 后，在 AI 回复中显示由 $ 或 $$ 包围的公式，代码块保持原样。"><button class="switch" type="button" role="switch" :disabled="!settings.chat.markdown" :aria-checked="settings.chat.math" @click="settings.chat.math = !settings.chat.math"><i></i></button></SettingsItem>
+            <SettingsItem title="代码语法高亮" description="目前保留代码块格式，尚不支持分语言着色。"><span class="inline-note">暂不可用</span></SettingsItem>
+            <SettingsItem title="显示模型名称" description="AI 消息保留生成时模型展示名称。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.showModel" @click="settings.chat.showModel = !settings.chat.showModel"><i></i></button></SettingsItem>
+            <SettingsItem title="显示 Token 用量" description="展示上游返回并保存的输入、输出 Token；未返回时明确显示用量未提供。"><button class="switch" type="button" role="switch" :aria-checked="settings.chat.showTokens" @click="settings.chat.showTokens = !settings.chat.showTokens"><i></i></button></SettingsItem>
+            <SettingsItem title="显示响应耗时" description="当前没有持久化每条回复的耗时数据。"><span class="inline-note">暂不可用</span></SettingsItem>
           </SettingsSection>
           <SettingsSection title="默认提示词与参数" description="保存后供后续模型请求使用。">
             <SettingsItem title="系统提示词" description="为未来的聊天会话设置默认指导内容。"><textarea v-model="settings.chat.systemPrompt" rows="3" placeholder="例如：请用清晰、分步骤的方式帮助我学习。" /></SettingsItem>
-            <SettingsItem title="Temperature" description="控制回答的随机性。"><div class="range-setting"><input v-model.number="settings.chat.temperature" type="range" min="0" max="2" step="0.1" /><output>{{ settings.chat.temperature.toFixed(1) }}</output></div></SettingsItem>
-            <SettingsItem title="Top P" description="设置候选词采样范围。"><div class="range-setting"><input v-model.number="settings.chat.topP" type="range" min="0" max="1" step="0.05" /><output>{{ settings.chat.topP.toFixed(2) }}</output></div></SettingsItem>
-            <SettingsItem title="上下文管理策略" description="当前会话没有持久化对话历史。"><select v-model="settings.chat.contextStrategy"><option value="balanced">平衡模式</option><option value="recent">优先最近消息</option><option value="full">保留完整上下文</option></select></SettingsItem>
+            <SettingsItem title="Temperature" description="留空时使用模型配置默认值。"><div class="range-setting"><input :value="settings.chat.temperature ?? ''" type="number" min="0" max="2" step="0.1" placeholder="模型默认" @input="settings.chat.temperature = ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value)" /><button type="button" @click="settings.chat.temperature = null">自动</button></div></SettingsItem>
+            <SettingsItem title="Top P" description="留空时使用模型配置默认值。"><div class="range-setting"><input :value="settings.chat.topP ?? ''" type="number" min="0" max="1" step="0.05" placeholder="模型默认" @input="settings.chat.topP = ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value)" /><button type="button" @click="settings.chat.topP = null">自动</button></div></SettingsItem>
+            <SettingsItem title="上下文窗口" description="留空时按模型能力配置或保守预算选择。"><input v-model.number="settings.chat.contextWindow" type="number" min="256" max="2000000" step="256" placeholder="自动" /></SettingsItem>
+            <SettingsItem title="最大输出 Token" description="留空时使用模型配置默认值。"><input v-model.number="settings.chat.maxOutputTokens" type="number" min="1" max="32768" placeholder="自动" /></SettingsItem>
+            <SettingsItem title="上下文管理策略" description="普通文本对话按预算保留完整历史轮次。平衡最多 12 轮，最近 4 轮，更多 30 轮；智能最多 30 轮且只用剩余预算的一半，不生成摘要。"><select v-model="settings.chat.contextStrategy"><option value="balanced">平衡模式</option><option value="recent">优先最近消息</option><option value="full">保留更多上下文</option><option value="smart">智能模式</option></select></SettingsItem>
           </SettingsSection>
         </template>
 
-        <template v-else-if="activeSection === 'learning'">
-          <SettingsSection title="学习习惯" description="为后续 AI 提示词和学习计划提供默认偏好。">
-            <SettingsItem title="每日学习目标" description="设置每天希望投入的学习时间。"><div class="range-setting"><input v-model.number="settings.learning.dailyGoalMinutes" type="range" min="15" max="360" step="15" /><output>{{ settings.learning.dailyGoalMinutes }} 分钟</output></div></SettingsItem>
-            <SettingsItem title="AI 教学方式"><select v-model="settings.learning.teachingStyle"><option value="direct">直接讲解</option><option value="socratic">启发式教学</option><option value="step-by-step">分步讲解</option></select></SettingsItem>
-            <SettingsItem title="知识总结详细程度"><select v-model="settings.learning.summaryDetail"><option value="brief">简洁</option><option value="balanced">适中</option><option value="detailed">详细</option></select></SettingsItem>
-            <SettingsItem title="默认知识点输出格式"><select v-model="settings.learning.knowledgeFormat"><option value="outline">分层提纲</option><option value="markdown">Markdown</option><option value="qa">问答卡片</option></select></SettingsItem>
-            <SettingsItem title="默认复习提醒时间"><input v-model="settings.learning.reviewTime" type="time" /></SettingsItem>
-          </SettingsSection>
-          <SettingsSection title="学习辅助" description="智能总结功能尚未连接模型服务。">
-            <SettingsItem title="自动生成知识点"><button class="switch" type="button" role="switch" :aria-checked="settings.learning.autoKnowledgePoints" @click="settings.learning.autoKnowledgePoints = !settings.learning.autoKnowledgePoints"><i></i></button><span class="inline-note">待模型服务接入</span></SettingsItem>
-            <SettingsItem title="自动生成复习建议"><button class="switch" type="button" role="switch" :aria-checked="settings.learning.autoReviewSuggestions" @click="settings.learning.autoReviewSuggestions = !settings.learning.autoReviewSuggestions"><i></i></button><span class="inline-note">待模型服务接入</span></SettingsItem>
-            <SettingsItem title="允许个性化学习记忆" description="允许应用在本地记住学习风格偏好。"><button class="switch" type="button" role="switch" :aria-checked="settings.learning.memoryConsent" @click="settings.learning.memoryConsent = !settings.learning.memoryConsent"><i></i></button></SettingsItem>
-          </SettingsSection>
-        </template>
+        <LearningPanel v-else-if="activeSection === 'learning'" @notice="notify" />
 
-        <template v-else-if="activeSection === 'notifications'">
-          <SettingsSection title="通知渠道" description="以下为会话内演示偏好，尚未同步至通知服务。消息记录始终保留，免打扰仅用于未来的提醒渠道。">
-            <SettingsItem title="站内通知"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.inApp" @click="settings.notifications.inApp = !settings.notifications.inApp"><i></i></button><span class="inline-note">待通知服务接入</span></SettingsItem>
-            <SettingsItem title="浏览器通知" :description="`浏览器权限：${notificationPermissionLabel}`"><button v-if="browserPermission !== 'granted'" class="subtle-action" type="button" :disabled="browserPermission === 'denied' || browserPermission === 'unsupported'" @click="requestBrowserNotifications">{{ browserPermission === 'denied' ? '请在浏览器设置中允许' : browserPermission === 'unsupported' ? '当前浏览器不支持' : '请求通知权限' }}</button><button v-else class="switch" type="button" role="switch" :aria-checked="settings.notifications.browser" @click="settings.notifications.browser = !settings.notifications.browser"><i></i></button></SettingsItem>
-            <SettingsItem title="QQ Bot 通知" description="QQ Bot 尚未连接。"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.qqBot" @click="settings.notifications.qqBot = !settings.notifications.qqBot"><i></i></button><RouterLink to="/bot" class="inline-link">查看配置 <AppIcon name="external" :size="13" /></RouterLink><span class="inline-note">未连接</span></SettingsItem>
-          </SettingsSection>
-          <SettingsSection title="通知事件">
-            <SettingsItem title="学习任务提醒"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.taskReminder" @click="settings.notifications.taskReminder = !settings.notifications.taskReminder"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="定时任务完成"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.taskSuccess" @click="settings.notifications.taskSuccess = !settings.notifications.taskSuccess"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="定时任务失败"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.taskFailure" @click="settings.notifications.taskFailure = !settings.notifications.taskFailure"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="知识库构建完成"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.knowledgeReady" @click="settings.notifications.knowledgeReady = !settings.notifications.knowledgeReady"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="录音转录和总结完成"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.recordingReady" @click="settings.notifications.recordingReady = !settings.notifications.recordingReady"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="OCR 识别完成"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.ocrReady" @click="settings.notifications.ocrReady = !settings.notifications.ocrReady"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="模型异常通知"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.modelError" @click="settings.notifications.modelError = !settings.notifications.modelError"><i></i></button><span class="inline-note">待接入</span></SettingsItem>
-            <SettingsItem title="消息提示音"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.sound" @click="settings.notifications.sound = !settings.notifications.sound"><i></i></button><span class="inline-note">待提醒渠道接入</span></SettingsItem>
-          </SettingsSection>
-          <SettingsSection title="免打扰时段">
-            <SettingsItem title="开启免打扰"><button class="switch" type="button" role="switch" :aria-checked="settings.notifications.doNotDisturb" @click="settings.notifications.doNotDisturb = !settings.notifications.doNotDisturb"><i></i></button><span class="inline-note">待通知服务接入</span></SettingsItem>
-            <SettingsItem title="免打扰时间"><div class="time-range"><input v-model="settings.notifications.dndStart" type="time" aria-label="免打扰开始时间" /><span>至</span><input v-model="settings.notifications.dndEnd" type="time" aria-label="免打扰结束时间" /></div></SettingsItem>
-          </SettingsSection>
-        </template>
+        <NotificationPreferences v-else-if="activeSection === 'notifications'" />
 
         <template v-else-if="activeSection === 'storage'">
-          <SettingsSection title="本地缓存" description="仅统计并清理 StudyFlow 业务缓存，不会移除登录凭证和其他应用数据。">
-            <SettingsItem title="缓存空间估算" :description="`仅估算 StudyFlow 聊天、知识库、录音、OCR 和笔记缓存，当前 ${formattedCacheSize}。`"><button class="subtle-action danger-action" type="button" @click="modal = 'cache'">清除应用缓存</button></SettingsItem>
-            <SettingsItem title="本地界面设置" description="主题、强调色和侧边栏偏好会保存在此浏览器。"><span class="state-label">自动保存</span></SettingsItem>
-          </SettingsSection>
           <SettingsSection title="设置文件">
-            <SettingsItem title="导出个人设置 JSON" description="只导出设置项，不含 API Key、Token 或 Secret。"><button class="subtle-action" type="button" @click="exportSettings"><AppIcon name="download" :size="14" /> 导出</button></SettingsItem>
-            <SettingsItem title="导入个人设置 JSON" description="仅接受版本 1 且包含完整设置分类的文件。"><button class="subtle-action" type="button" @click="modal = 'import'; importInput?.click()"><AppIcon name="upload" :size="14" /> 选择文件</button><input ref="importInput" class="hidden-input" type="file" accept="application/json,.json" @change="importSettings" /></SettingsItem>
-            <SettingsItem title="聊天记录导出" description="聊天历史尚未接入持久化。"><button class="subtle-action" type="button" disabled>待聊天模块接入</button></SettingsItem>
-            <SettingsItem title="学习笔记导出" description="笔记存储和导出尚未实现。"><button class="subtle-action" type="button" disabled>待笔记模块接入</button></SettingsItem>
+            <SettingsItem title="导出本机设置 JSON" description="仅包含首页和外观设置，不含凭证、聊天或账号配置。"><button class="subtle-action" type="button" @click="exportSettings"><AppIcon name="download" :size="14" /> 导出</button></SettingsItem>
+            <SettingsItem title="导入本机设置 JSON" description="验证首页和外观字段后应用，不覆盖账号配置。"><button class="subtle-action" type="button" @click="importInput?.click()"><AppIcon name="upload" :size="14" /> 选择文件</button><input ref="importInput" class="hidden-input" type="file" accept="application/json,.json" @change="importSettings" /></SettingsItem>
+            <SettingsItem title="学习数据管理" description="查看账号统计、导出支持的数据或按业务清理。"><RouterLink class="inline-link" to="/profile?tab=data">管理学习数据</RouterLink></SettingsItem>
+            <SettingsItem title="历史对话导出" description="按个人数据导出上限生成 JSON，不包含附件。"><RouterLink class="inline-link" to="/profile?tab=data&amp;export=conversations">导出对话</RouterLink></SettingsItem>
+            <SettingsItem title="学习笔记导出" description="批量导出未删除的笔记。单篇 Markdown 请在笔记页下载。"><RouterLink class="inline-link" to="/profile?tab=data&amp;export=notes">导出笔记</RouterLink></SettingsItem>
+            <SettingsItem title="历史数据清理" description="分别管理对话、本机录音、笔记和 OCR 文档。"><RouterLink class="inline-link" to="/profile?tab=data&amp;action=cleanup">查看清理选项</RouterLink></SettingsItem>
           </SettingsSection>
-          <SettingsSection title="数据同步"><SettingsItem title="同步状态" description="当前没有连接云端设置同步服务。"><span class="state-label pending-state">尚未同步</span></SettingsItem></SettingsSection>
-          <button class="subtle-action danger-action reset-settings" type="button" @click="modal = 'reset'"><AppIcon name="refresh" :size="14" /> 恢复默认设置</button>
+          <SettingsSection title="数据同步"><SettingsItem title="学习偏好与记忆" description="随账户同步，不包含在设备设置导入和导出中。"><button class="subtle-action" @click="selectCategory('learning')">管理学习偏好</button></SettingsItem></SettingsSection>
         </template>
 
         <template v-else-if="activeSection === 'privacy'">
-          <SettingsSection title="浏览器权限" description="权限状态由当前浏览器提供，不会自动请求摄像头或麦克风。">
-            <SettingsItem title="麦克风" description="录音功能调用前仍需浏览器授权。"><span class="permission-pill" :class="permissionColors[microphonePermission]">{{ permissionLabel(microphonePermission) }}</span></SettingsItem>
-            <SettingsItem title="摄像头" description="仅在后续拍摄功能中使用。"><span class="permission-pill" :class="permissionColors[cameraPermission]">{{ permissionLabel(cameraPermission) }}</span></SettingsItem>
-            <SettingsItem title="浏览器通知"><span class="permission-pill" :class="permissionColors[browserPermission]">{{ permissionLabel(browserPermission) }}</span></SettingsItem>
-            <SettingsItem title="个性化学习记忆授权" description="开启后用于未来的学习偏好提示。"><button class="switch" type="button" role="switch" :aria-checked="settings.learning.memoryConsent" @click="settings.learning.memoryConsent = !settings.learning.memoryConsent"><i></i></button></SettingsItem>
-          </SettingsSection>
+          <BrowserPermissions />
           <SettingsSection title="数据与账户安全">
             <div class="privacy-note"><AppIcon name="info" :size="17" /><p>连接第三方 AI 模型时，你提交的提示词和相关资料可能会发送到所配置的服务商。请避免提交密码、密钥或其他敏感信息。StudyFlow 不会在导出的设置文件中包含凭证。</p></div>
-            <SettingsItem title="登录设备管理" description="设备会话列表 API 尚未实现。"><button class="subtle-action" type="button" disabled>待后端接入</button></SettingsItem>
-            <SettingsItem title="修改密码" description="密码修改 API 尚未实现。"><button class="subtle-action" type="button" disabled>待后端接入</button></SettingsItem>
-            <SettingsItem title="隐私说明"><a class="inline-link" href="/privacy" @click.prevent="notify('隐私说明页面尚未发布')">查看隐私说明</a></SettingsItem>
+            <SettingsItem title="登录设备管理" description="查看并撤销有效登录会话。"><RouterLink class="inline-link" to="/profile?tab=security">管理设备</RouterLink></SettingsItem>
+            <SettingsItem title="修改密码"><RouterLink class="inline-link" to="/profile?tab=security&amp;action=password">修改密码</RouterLink></SettingsItem>
+            <SettingsItem title="找回密码" description="提前验证登录邮箱。忘记密码时，从登录页申请 10 分钟内有效的验证码。"><RouterLink class="inline-link" to="/profile?tab=security">管理验证邮箱</RouterLink></SettingsItem>
+            <SettingsItem title="个性化学习记忆授权"><button class="subtle-action" type="button" @click="selectCategory('learning')">管理记忆</button></SettingsItem>
+            <SettingsItem title="隐私说明"><button class="subtle-action" type="button" :aria-expanded="privacyOpen" aria-controls="privacy-disclosure" @click="privacyOpen = !privacyOpen">{{ privacyOpen ? '收起隐私说明' : '查看隐私说明' }}</button></SettingsItem>
+            <div v-show="privacyOpen" id="privacy-disclosure" class="privacy-note"><div>
+              <p>账号资料、学习偏好、笔记、对话和任务等由 StudyFlow 后端按账号保存。此设备上的录音及本机偏好不会自动成为账号数据。</p>
+              <p>使用 AI 时，所选供应商会收到完成请求所需的提示词、上下文和相关资料。经授权后，适用请求可使用学习档案及长期记忆。关闭记忆会停止提取和注入；清空不删除原始对话等资料。</p>
+              <p>麦克风、摄像头和通知由浏览器控制。启用邮箱集成或 QQ Bot 时，相应信息按功能所需与邮箱服务或 QQ 平台交互；请妥善保管授权凭据。</p>
+              <p>可在个人中心导出支持的个人数据或确认后清理指定记录。导出不包含凭据；后台滚动运行日志默认保留当天及前 4 天，不因此删除学习数据或任务历史。</p>
+            </div></div>
           </SettingsSection>
         </template>
 
@@ -359,23 +239,27 @@ onUnmounted(() => {
             <div class="about-brand"><span class="about-logo">S</span><div><strong>StudyFlow 学流</strong><p>面向大学生的 AI 学习生产力平台。</p></div></div>
             <SettingsItem title="项目版本"><span class="version-value">v{{ packageInfo.version }}</span></SettingsItem>
             <SettingsItem title="技术栈"><span class="tech-stack">Vue 3 · TypeScript · Vite · Vue Router · Pinia</span></SettingsItem>
-            <SettingsItem title="开源依赖许可" description="依赖库各自的许可证信息可在项目 package-lock.json 中查看。"><a class="inline-link" href="/licenses" @click.prevent="notify('许可证清单页面尚未生成')">查看依赖清单 <AppIcon name="external" :size="13" /></a></SettingsItem>
-            <SettingsItem title="项目更新日志"><span class="inline-note">尚未配置更新日志来源</span></SettingsItem>
+            <SettingsItem title="开源依赖许可" description="前端直接运行依赖，版本以本次构建的锁文件为准。"><details><summary class="inline-link">查看依赖清单</summary>
+              <p>MIT：Vue 3.5.48、Vue Router 4.6.5、Pinia 4.1.1、Marked 18.4.4、KaTeX 0.19.1</p>
+              <p>DOMPurify 3.5.2：MPL-2.0 或 Apache-2.0</p>
+            </details></SettingsItem>
+            <SettingsItem title="项目更新日志"><details><summary class="inline-link">查看当前版本变化</summary>
+              <p>账号：已验证邮箱可找回密码。重置成功后，所有设备需要重新登录。</p>
+              <p>数据：统计和导出排除已删除的定时任务和笔记。JSON 副本保留 24 小时，不是完整备份。</p>
+              <p>对话：普通文本对话支持流式开关、首条消息标题和历史轮次策略。</p>
+            </details></SettingsItem>
           </SettingsSection>
         </template>
 
-        <footer v-if="['models', 'chat', 'learning', 'notifications'].includes(activeSection)" class="settings-save-bar"><span>{{ hasUnsavedBusinessSettings ? '有未保存的演示设置' : '业务设置仅保存在当前页面会话' }}</span><button class="save-button" type="button" :disabled="!hasUnsavedBusinessSettings" @click="saveBusinessSettings">保存设置</button></footer>
+        <footer v-if="['models', 'chat'].includes(activeSection)" class="settings-save-bar">{{activeSection==='models'?'模型服务请在模型服务页面配置':'对话设置保存在账号中'}} <template v-if="activeSection==='chat'"><button class="subtle-action" type="button" :disabled="store.chatSaving" @click="store.resetChat().then(()=>notify('已恢复默认对话设置')).catch(e=>notify(e.message))">恢复默认</button><button class="save-button" type="button" :disabled="store.chatSaving" @click="store.saveChat().then(()=>notify('对话设置已保存')).catch(e=>notify(e.message))">{{store.chatSaving?'保存中…':'保存对话设置'}}</button></template></footer>
       </main>
     </div>
 
-    <div v-if="modal" class="settings-modal-backdrop" @click.self="modal = null">
-      <section class="settings-modal" role="dialog" aria-modal="true" :aria-labelledby="'confirm-title'">
-        <div class="modal-icon" :class="{ danger: modal !== 'import' }"><AppIcon :name="modal === 'cache' ? 'trash' : modal === 'reset' ? 'refresh' : 'upload'" :size="19" /></div>
-        <h3 id="confirm-title">{{ modal === 'cache' ? '清除 StudyFlow 应用缓存？' : modal === 'reset' ? '恢复全部默认设置？' : '导入设置文件' }}</h3>
-        <p>{{ modal === 'cache' ? `将移除指定的 StudyFlow 业务缓存（约 ${formattedCacheSize}），不会清除登录状态、设置文件或浏览器中的其他数据。` : modal === 'reset' ? '外观、模型偏好、对话、学习和通知设置将恢复默认值。该操作无法自动撤销。' : '导入会覆盖当前设置，应用前会校验文件版本与结构。' }}</p>
-        <div class="modal-actions"><button class="subtle-action" type="button" @click="modal = null">取消</button><button v-if="modal !== 'import'" class="save-button" :class="{ 'confirm-danger': modal === 'cache' }" type="button" @click="modal === 'cache' ? clearAppCache() : void confirmReset()">确认</button></div>
-      </section>
-    </div>
     <Transition name="settings-toast"><div v-if="toast" class="settings-toast" role="status">{{ toast }}</div></Transition>
   </div>
 </template>
+<style scoped>
+details { max-width: min(360px, 100%); white-space: normal; overflow-wrap: anywhere; }
+summary { cursor: pointer; }
+details p { margin: 8px 0 0; line-height: 1.6; color: var(--text-secondary); }
+</style>

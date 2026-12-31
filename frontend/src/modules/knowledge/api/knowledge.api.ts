@@ -1,43 +1,44 @@
-import { apiRequest } from '@/shared/api/client';
-import type { KnowledgeArtifact, KnowledgeBase, KnowledgeCreatePayload, KnowledgeDocument, KnowledgeStatistics } from '../types/knowledge.types';
+import { apiRequest, apiDownload } from '@/shared/api/client';
+import { upload, type Attachment } from '@/modules/chat/api/attachments.api';
+import type { KnowledgeBase, RetrievalResult, KnowledgeCreatePayload, KnowledgeDocument, KnowledgeStatistics, Page, Chunk } from '../types/knowledge.types';
 
-export const knowledgeMockMode = import.meta.env.VITE_KNOWLEDGE_MOCK === 'true';
-
-const mockBases: KnowledgeBase[] = [];
-const mockDocuments: KnowledgeDocument[] = [];
-const mockArtifacts: KnowledgeArtifact[] = [];
-const wait = <T>(value: T) => new Promise<T>(resolve => window.setTimeout(() => resolve(structuredClone(value)), 220));
-
-export const knowledgeApi = {
-  async list(params: { keyword?: string; category?: string; sort?: string } = {}): Promise<KnowledgeBase[]> {
-    if (knowledgeMockMode) {
-      const keyword = params.keyword?.toLowerCase() || '';
-      return wait(mockBases.filter(item => (!keyword || item.name.toLowerCase().includes(keyword) || item.tags.some(tag => tag.toLowerCase().includes(keyword))) && (!params.category || params.category === 'all' || item.category === params.category)));
+const root='/knowledge-bases';
+const doc=(id:string)=>`/knowledge-documents/${encodeURIComponent(id)}`;
+const write=<T=void>(path:string,method:string,data?:unknown)=>apiRequest<T>(path,{method,body:JSON.stringify(data)});
+export interface Source {sourceType?:string;sourceId?:string;name?:string;extractedText?:string}
+export const textFile=(title:string,text:string)=>new File([text],`${title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)||'学习资料'}.md`,{type:'text/markdown'});
+export const knowledgeApi={
+  page:(params:Record<string,string>)=>apiRequest<Page<KnowledgeBase>>(`${root}?${new URLSearchParams(params)}`),
+  async list() {
+    const rows:KnowledgeBase[]=[];
+    for(let page=1;;page++) {
+      const result=await knowledgeApi.page({page:String(page),pageSize:'100'});rows.push(...result.items);
+      if(!result.items.length || rows.length>=result.total) return rows;
     }
-    const query = new URLSearchParams();
-    if (params.keyword) query.set('keyword', params.keyword);
-    if (params.category && params.category !== 'all') query.set('category', params.category);
-    if (params.sort) query.set('sort', params.sort);
-    return apiRequest<KnowledgeBase[]>(`/knowledge-bases${query.toString() ? `?${query}` : ''}`);
   },
-  async statistics(): Promise<KnowledgeStatistics> {
-    return knowledgeMockMode ? wait({ totalKnowledgeBases: mockBases.length, totalDocuments: mockDocuments.length, readyDocuments: mockDocuments.filter(item => item.status === 'READY').length, totalStorageBytes: mockBases.reduce((total, item) => total + item.totalSize, 0) }) : apiRequest<KnowledgeStatistics>('/knowledge-bases/statistics');
+  statistics:()=>apiRequest<KnowledgeStatistics>(`${root}/statistics`),
+  events:()=>apiRequest<{id:string;title:string;createdAt:string}[]>(`${root}/events`),
+  attachments:(offset=0)=>apiRequest<Attachment[]>(`${root}/attachments?offset=${offset}`),
+  get:(id:string)=>apiRequest<KnowledgeBase>(`${root}/${encodeURIComponent(id)}`),
+  save:(data:Partial<KnowledgeCreatePayload>&{pinned?:boolean},id?:string)=>write<KnowledgeBase>(id?`${root}/${id}`:root,id?'PATCH':'POST',data),
+  remove:(id:string)=>write(`${root}/${id}`,'DELETE'),
+  rebuild:(id:string)=>write(`${root}/${id}/reindex`,'POST'),
+  documents:(id:string,params:Record<string,string>)=>apiRequest<Page<KnowledgeDocument>>(`${root}/${id}/documents?${new URLSearchParams(params)}`),
+  document:(id:string)=>apiRequest<KnowledgeDocument>(doc(id)),
+  checkIndex:(id:string)=>apiRequest<{indexVersion:string;expected:number;stored:number;vectors:number;consistent:boolean}>(`${doc(id)}/index-check`),
+  ocrRecords:(page:number)=>apiRequest<KnowledgeDocument[]>(`${root}/ocr-records?page=${page}`),
+  importSnapshot:(id:string,kind:'notes'|'ocr',source:string)=>write<KnowledgeDocument>(`${root}/${id}/imports/${kind}/${encodeURIComponent(source)}`,'POST'),
+  chunks:(id:string,page:number)=>apiRequest<Page<Chunk>>(`${doc(id)}/chunks?page=${page}`),
+  download:(id:string)=>apiDownload(`${doc(id)}/download`,AbortSignal.timeout(180000)),
+  attach:(id:string,attachmentId:string,source:Source={})=>write<KnowledgeDocument>(`${root}/${id}/documents`,'POST',{attachmentId,...source}),
+  batch:(id:string,attachmentIds:string[])=>write<KnowledgeDocument[]>(`${root}/${id}/documents/batch`,'POST',{attachmentIds}),
+  async upload(id:string,file:File,progress=(n:number)=>{void n;},source:Source={},signal=new AbortController().signal) {
+    const item=await upload(file,signal,progress);
+    if(item.status==='AUDIO_PENDING') throw new Error('请先选择转录模型处理音频');
+    return knowledgeApi.attach(id,item.id,source);
   },
-  async get(id: string): Promise<KnowledgeBase> { return knowledgeMockMode ? wait(mockBases.find(item => item.id === id) || (() => { throw new Error('知识库不存在'); })()) : apiRequest<KnowledgeBase>(`/knowledge-bases/${id}`); },
-  async create(payload: KnowledgeCreatePayload): Promise<KnowledgeBase> {
-    if (!knowledgeMockMode) return apiRequest<KnowledgeBase>('/knowledge-bases', { method: 'POST', body: JSON.stringify(payload) });
-    const now = new Date().toISOString(); const base: KnowledgeBase = { ...payload, id: `mock-${Date.now()}`, documentCount: 0, readyDocumentCount: 0, totalSize: 0, pinned: false, createdAt: now, updatedAt: now };
-    mockBases.unshift(base); return wait(base);
-  },
-  async update(id: string, patch: Partial<KnowledgeCreatePayload> & { pinned?: boolean }): Promise<KnowledgeBase> { return knowledgeMockMode ? wait(Object.assign(mockBases.find(item => item.id === id) || {}, patch, { updatedAt: new Date().toISOString() }) as KnowledgeBase) : apiRequest<KnowledgeBase>(`/knowledge-bases/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }); },
-  async remove(id: string): Promise<void> { if (knowledgeMockMode) { const index = mockBases.findIndex(item => item.id === id); if (index >= 0) mockBases.splice(index, 1); return wait(undefined); } return apiRequest(`/knowledge-bases/${id}`, { method: 'DELETE' }); },
-  async documents(id: string): Promise<KnowledgeDocument[]> { return knowledgeMockMode ? wait(mockDocuments.filter(item => item.knowledgeBaseId === id)) : apiRequest<KnowledgeDocument[]>(`/knowledge-bases/${id}/documents`); },
-  async upload(id: string, file: File, onProgress?: (progress: number) => void): Promise<KnowledgeDocument> {
-    if (knowledgeMockMode) { const now = new Date().toISOString(); const document: KnowledgeDocument = { id: `doc-${Date.now()}`, knowledgeBaseId: id, name: file.name, mimeType: file.type || 'text/plain', size: file.size, status: 'READY', progress: 100, createdAt: now, updatedAt: now }; mockDocuments.unshift(document); onProgress?.(100); return wait(document); }
-    const body = new FormData(); body.append('file', file); return apiRequest<KnowledgeDocument>(`/knowledge-bases/${id}/documents`, { method: 'POST', body });
-  },
-  async removeDocument(id: string, documentId: string): Promise<void> { if (knowledgeMockMode) { const index = mockDocuments.findIndex(item => item.id === documentId); if (index >= 0) mockDocuments.splice(index, 1); return wait(undefined); } return apiRequest(`/knowledge-bases/${id}/documents/${documentId}`, { method: 'DELETE' }); },
-  async reprocess(id: string, documentId: string): Promise<void> { return knowledgeMockMode ? wait(undefined) : apiRequest(`/knowledge-bases/${id}/documents/${documentId}/reprocess`, { method: 'POST' }); },
-  async artifacts(id: string): Promise<KnowledgeArtifact[]> { return knowledgeMockMode ? wait(mockArtifacts.filter(item => item.knowledgeBaseId === id)) : apiRequest<KnowledgeArtifact[]>(`/knowledge-bases/${id}/artifacts`); },
-  async createArtifact(id: string, type: KnowledgeArtifact['type']): Promise<KnowledgeArtifact> { return knowledgeMockMode ? wait({ id: `artifact-${Date.now()}`, knowledgeBaseId: id, type, name: type === 'summary' ? '知识点总结' : '学习成果', status: 'PROCESSING', createdAt: new Date().toISOString() }) : apiRequest<KnowledgeArtifact>(`/knowledge-bases/${id}/artifacts`, { method: 'POST', body: JSON.stringify({ type }) }); }
+  rename:(id:string,name:string)=>write(doc(id),'PATCH',{name}),
+  removeDocument:(id:string)=>write(doc(id),'DELETE'),
+  action:(file:KnowledgeDocument,action:string)=>write(`${['cancel','retry'].includes(action)?'/knowledge-tasks/'+file.id:doc(file.id)}/${action}?version=${file.indexVersion}`,'POST'),
+  retrieve:(id:string,params:object)=>apiRequest<RetrievalResult>(`${root}/${id}/retrieve`,{method:'POST',body:JSON.stringify(params),signal:AbortSignal.timeout(150000)})
 };

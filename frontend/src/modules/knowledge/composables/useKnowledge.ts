@@ -1,16 +1,23 @@
-import { computed, ref } from 'vue';
+import { ref,watch,onUnmounted } from 'vue';
 import { knowledgeApi } from '../api/knowledge.api';
-import type { KnowledgeBase, KnowledgeCreatePayload, KnowledgeDocument, KnowledgeStatistics } from '../types/knowledge.types';
+import type { KnowledgeBase, KnowledgeStatistics } from '../types/knowledge.types';
 
 export function useKnowledge() {
-  const bases = ref<KnowledgeBase[]>([]); const documents = ref<KnowledgeDocument[]>([]); const statistics = ref<KnowledgeStatistics>({ totalKnowledgeBases: 0, totalDocuments: 0, readyDocuments: 0, totalStorageBytes: 0 });
-  const loading = ref(false); const error = ref('');
-  const categories = computed(() => [...new Set(bases.value.map(item => item.category).filter(Boolean))]);
-  async function refresh(params: { keyword?: string; category?: string; sort?: string } = {}) { loading.value = true; error.value = ''; try { const [nextBases, nextStatistics] = await Promise.all([knowledgeApi.list(params), knowledgeApi.statistics()]); bases.value = nextBases; statistics.value = nextStatistics; } catch (cause) { error.value = cause instanceof Error ? cause.message : '知识库加载失败'; } finally { loading.value = false; } }
-  async function loadDocuments(id: string) { documents.value = await knowledgeApi.documents(id); }
-  async function create(payload: KnowledgeCreatePayload) { await knowledgeApi.create(payload); await refresh(); }
-  async function update(id: string, patch: Partial<KnowledgeCreatePayload> & { pinned?: boolean }) { await knowledgeApi.update(id, patch); await refresh(); }
-  async function remove(id: string) { await knowledgeApi.remove(id); await refresh(); }
-  async function upload(id: string, file: File, onProgress?: (progress: number) => void) { const document = await knowledgeApi.upload(id, file, onProgress); documents.value.unshift(document); return document; }
-  return { bases, documents, statistics, categories, loading, error, refresh, loadDocuments, create, update, remove, upload };
+  const bases=ref<KnowledgeBase[]>([]),statistics=ref<KnowledgeStatistics>();
+  const page=ref(1),total=ref(0),keyword=ref(''),category=ref(''),sort=ref('updated');
+  const error=ref(''),loading=ref(false);
+  let generation=0,timer:number;
+  async function refresh() {
+    const stamp=++generation;loading.value=true;error.value='';
+    try {
+      const [data,stats]=await Promise.all([knowledgeApi.page({keyword:keyword.value,category:category.value,sort:sort.value,page:String(page.value)}),knowledgeApi.statistics()]);
+      if(stamp!==generation) return;
+      if(!data.items.length && page.value>1) { page.value--;return; }
+      bases.value=data.items;total.value=data.total;statistics.value=stats;
+    } catch(e) { if(stamp===generation) error.value=e instanceof Error?e.message:'加载失败'; }
+    finally { if(stamp===generation) loading.value=false; }
+  }
+  watch([keyword,category,sort],()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>{if(page.value===1) void refresh();else page.value=1;},220);});
+  watch(page,refresh,{immediate:true});onUnmounted(()=>window.clearTimeout(timer));
+  return {bases,statistics,error,loading,refresh,page,total,keyword,category,sort};
 }

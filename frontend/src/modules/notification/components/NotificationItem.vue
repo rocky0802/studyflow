@@ -3,6 +3,7 @@ import { ref, watch } from 'vue';
 import AppIcon from '@/shared/components/AppIcon.vue';
 import { useNotificationStore } from '../stores/notification.store';
 import { formatNotificationTime, notificationLevels, notificationTypes } from '../utils/notification.utils';
+import { formatBusinessTime } from '@/shared/utils/businessTime';
 import type { Notification } from '../types/notification.types';
 
 const props = defineProps<{ item: Notification; selected: boolean; selectionMode: boolean; expanded: boolean }>();
@@ -30,7 +31,7 @@ function focusMenu(event: KeyboardEvent) {
       <button class="nf-item-main" type="button" :disabled="store.busy || store.loading" :aria-expanded="expanded" @click="selectionMode ? emit('select') : emit('open')">
         <span class="nf-item-heading"><span class="nf-item-title">{{ item.title }}</span><span v-if="item.level === 'error' || item.level === 'warning'" class="nf-level" :class="`nf-level-${item.level}`"><AppIcon name="info" :size="12" />{{ notificationLevels[item.level] }}</span></span>
         <span class="nf-summary">{{ item.summary || item.content }}</span>
-        <span class="nf-meta"><span>{{ item.source || notificationTypes[item.type].label }}</span><span class="nf-meta-dot">·</span><time :datetime="item.createdAt" :title="new Date(item.createdAt).toLocaleString()">{{ formatNotificationTime(item.createdAt) }}</time><span class="nf-mobile-type">{{ notificationTypes[item.type].label }}</span></span>
+        <span class="nf-meta"><span>{{ item.source || notificationTypes[item.type].label }}</span><span class="nf-meta-dot">·</span><time :datetime="item.createdAt" :title="formatBusinessTime(item.createdAt)">{{ formatNotificationTime(item.createdAt) }}</time><span class="nf-mobile-type">{{ notificationTypes[item.type].label }}</span></span>
       </button>
       <span class="nf-unread-slot"><span v-if="!item.read" class="nf-unread-dot" aria-label="未读"></span></span>
       <details v-if="!selectionMode" ref="menu" class="nf-menu" @focusout="(event: FocusEvent) => { if (!menu?.contains(event.relatedTarget as Node)) closeMenu(); }" @keydown.esc.stop.prevent="closeMenu(true)" @keydown="focusMenu">

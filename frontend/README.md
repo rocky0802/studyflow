@@ -31,7 +31,7 @@ npm run dev
 
 默认将 `/api` 代理到 `http://localhost:8080`，保留 `/api` 前缀。需要修改地址时，可复制 `.env.example` 为 `.env.local` 后调整配置。
 
-消息中心已接入 `/notifications`，默认使用明确标注的演示数据。功能、修改文件清单、真实 API 切换及验收说明见 [消息中心开发说明](docs/notification-center.md)。
+消息中心 `/notifications` 使用真实 API 和认证 SSE。部署、通知渠道及验收说明见 [消息中心开发说明](docs/notification-center.md)。
 
 ## 登录接口
 

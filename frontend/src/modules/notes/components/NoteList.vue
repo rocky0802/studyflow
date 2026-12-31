@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatBusinessTime } from '../../../shared/utils/businessTime';
 import { computed } from 'vue';
 import AppIcon from '@/shared/components/AppIcon.vue';
 import { noteSources, pageSize, type NoteFilter, type NoteItem, type NoteOrder, type NoteSource, type NoteTag } from '../types/notes';
@@ -7,7 +8,7 @@ const props = defineProps<{ items: NoteItem[]; total: number; page: number; sele
 const emit = defineEmits<{ select: [id: string]; 'update:keyword': [value: string]; manage: [item: NoteItem]; page: [page: number]; order: [order: NoteOrder]; source: [source: NoteSource | '']; restore: [item: NoteItem]; permanent: [item: NoteItem] }>();
 const heading = computed(() => props.filterName || ({ folder: '文件夹', tag: '标签笔记', all: '全部笔记', recent: '最近编辑', favorite: '我的收藏', pinned: '置顶笔记', ai: 'AI 生成笔记', trash: '回收站' }[props.filter]));
 const pageCount = computed(() => Math.max(1, Math.ceil(props.total / pageSize)));
-function date(value: string) { return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value)); }
+function date(value: string) { return formatBusinessTime(value, 'short'); }
 </script>
 
 <template>

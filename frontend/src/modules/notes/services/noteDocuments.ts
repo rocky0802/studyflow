@@ -1,3 +1,4 @@
+import { formatBusinessTime } from '../../../shared/utils/businessTime';
 import type { Note, NoteInput } from '../types/notes';
 
 export const templates = [
@@ -14,7 +15,7 @@ export function downloadNote(note: Pick<Note, 'title' | 'content' | 'createdAt'>
   format: 'md' | 'txt', metadata: { title: boolean; time: boolean; tags: string[]; source: string }) {
   const markdown = format === 'md';
   const text = [metadata.title ? (markdown ? '# ' : '') + (note.title || '无标题笔记') : '',
-    metadata.time ? `创建于 ${new Date(note.createdAt).toLocaleString('zh-CN')}` : '',
+    metadata.time ? `创建于 ${formatBusinessTime(note.createdAt)}` : '',
     metadata.tags.length ? `标签：${metadata.tags.join('、')}` : '',
     metadata.source ? `来源：${[metadata.source, note.sourceId, note.sourceMessageIds?.join('、')].filter(Boolean).join(' · ')}` : '',
     markdown ? note.content : note.content.replace(/^#{1,6}[ \t]+/gm, '').replace(/\*\*([^*\n]+)\*\*|~~([^~\n]+)~~/g, (_, bold, strike) => bold ?? strike)

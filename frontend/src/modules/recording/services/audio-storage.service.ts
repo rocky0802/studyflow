@@ -12,87 +12,92 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(CHUNKS)) db.createObjectStore(CHUNKS, { keyPath: 'key' });
       if (!db.objectStoreNames.contains(AUDIO)) db.createObjectStore(AUDIO, { keyPath: 'id' });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error('无法打开本地音频存储。'));
   });
 }
 
-export async function saveChunk(recordingId: string, index: number, blob: Blob) {
+async function write(stores: string[], action: (tx: IDBTransaction) => void) {
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(CHUNKS, 'readwrite');
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(stores, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error ?? new Error('本地音频事务已取消。'));
+      action(tx);
+    });
+  } finally { db.close(); }
+}
+
+function chunkKeys(id: string) {
+  return IDBKeyRange.bound(`${id}:`, `${id}:\uffff`);
+}
+
+export function saveChunk(recordingId: string, index: number, blob: Blob) {
+  return write([CHUNKS], tx => {
     tx.objectStore(CHUNKS).put({ key: `${recordingId}:${index}`, recordingId, index, blob });
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('录音分片保存失败。'));
   });
-  db.close();
 }
 
-export async function assembleChunks(recordingId: string, mimeType: string): Promise<Blob> {
-  const db = await openDb();
-  const rows = await new Promise<Array<{ index: number; blob: Blob }>>((resolve, reject) => {
-    const tx = db.transaction(CHUNKS, 'readonly');
-    const request = tx.objectStore(CHUNKS).getAll();
-    request.onsuccess = () => resolve((request.result as Array<{ recordingId: string; index: number; blob: Blob }>).filter(row => row.recordingId === recordingId).sort((a, b) => a.index - b.index));
-    request.onerror = () => reject(request.error || new Error('无法读取录音分片。'));
-  });
-  db.close();
-  return new Blob(rows.map(row => row.blob), { type: mimeType });
-}
-
-export async function saveAudio(id: string, blob: Blob) {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(AUDIO, 'readwrite');
+export function saveAudio(id: string, blob: Blob) {
+  return write([AUDIO, CHUNKS], tx => {
     tx.objectStore(AUDIO).put({ id, blob });
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('音频保存失败。'));
+    tx.objectStore(CHUNKS).delete(chunkKeys(id));
   });
-  db.close();
 }
 
 export async function readAudio(id: string): Promise<Blob | undefined> {
   const db = await openDb();
-  const row = await new Promise<{ blob: Blob } | undefined>((resolve, reject) => {
-    const request = db.transaction(AUDIO, 'readonly').objectStore(AUDIO).get(id);
-    request.onsuccess = () => resolve(request.result as { blob: Blob } | undefined);
-    request.onerror = () => reject(request.error);
-  });
-  db.close();
-  return row?.blob;
+  try {
+    const row = await new Promise<{ blob: Blob } | undefined>((resolve, reject) => {
+      const tx = db.transaction(AUDIO, 'readonly');
+      const request = tx.objectStore(AUDIO).get(id);
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error ?? new Error('无法读取本机音频。'));
+    });
+    return row?.blob;
+  } finally { db.close(); }
 }
 
-export async function deleteAudio(id: string) {
+async function selectSavedAudio(ids: string[], remove: boolean): Promise<Set<string>> {
+  const found = new Set<string>();
+  if (!ids.length) return found;
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction([AUDIO, CHUNKS], 'readwrite');
+  try {
+    return await new Promise<Set<string>>((resolve, reject) => {
+      const tx = remove ? db.transaction([AUDIO, CHUNKS], 'readwrite') : db.transaction(AUDIO, 'readonly');
+      const store = tx.objectStore(AUDIO);
+      for (const id of new Set(ids)) {
+        const request = store.count(id);
+        request.onsuccess = () => {
+          if (!request.result) return;
+          found.add(id);
+          if (remove) {
+            store.delete(id);
+            tx.objectStore(CHUNKS).delete(chunkKeys(id));
+          }
+        };
+      }
+      tx.oncomplete = () => resolve(found);
+      tx.onabort = () => reject(tx.error ?? new Error('本地音频操作失败。'));
+    });
+  } finally { db.close(); }
+}
+
+export const savedAudioIds = (ids: string[]) => selectSavedAudio(ids, false);
+export const deleteSavedAudio = (ids: string[]) => selectSavedAudio(ids, true);
+
+export function deleteAudio(id: string) {
+  return write([AUDIO, CHUNKS], tx => {
     tx.objectStore(AUDIO).delete(id);
-    const request = tx.objectStore(CHUNKS).openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result as IDBCursorWithValue | null;
-      if (!cursor) return;
-      if (cursor.value.recordingId === id) cursor.delete();
-      cursor.continue();
-    };
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.objectStore(CHUNKS).delete(chunkKeys(id));
   });
-  db.close();
 }
 
-export async function deleteChunks(id: string) {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(CHUNKS, 'readwrite');
-    const request = tx.objectStore(CHUNKS).openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result as IDBCursorWithValue | null;
-      if (!cursor) return;
-      if (cursor.value.recordingId === id) cursor.delete();
-      cursor.continue();
-    };
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+export function deleteChunks(id: string) {
+  return write([CHUNKS], tx => { tx.objectStore(CHUNKS).delete(chunkKeys(id)); });
 }

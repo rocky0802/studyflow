@@ -1,0 +1,2863 @@
+[
+  [
+    "2026-12-28T05:28:54.157Z",
+    "UserDataService.java",
+    "8f8ffe55f4b1ee23939083102d5478dd37ac253e02c8640f5695988cafa7ca8f"
+  ],
+  [
+    "2026-12-28T05:28:54.160Z",
+    "UserProfileController.java",
+    "40cf3e339c73f104808801a409707f226e718e9b925fd4c2d49d393f00a1f349"
+  ],
+  [
+    "2026-12-28T05:28:54.160Z",
+    "UserProfileService.java",
+    "a8f5101a4cd301a0e494da830b373c4ce2177445a2a12efb41020137f46ae7a6"
+  ],
+  [
+    "2026-12-28T05:29:00.157Z",
+    "SQL empty",
+    {
+      "studyflow_users": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "0",
+          "devices": "0"
+        }
+      ],
+      "studyflow_user_preferences": [],
+      "learning_todo": [],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:02.269Z",
+    "SQL register",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "0",
+          "devices": "0"
+        }
+      ],
+      "studyflow_user_preferences": [],
+      "learning_todo": [],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:04.071Z",
+    "SQL login",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [],
+      "learning_todo": [],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:05.331Z",
+    "SQL refresh",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [],
+      "learning_todo": [],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:06.820Z",
+    "SQL relogin",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [],
+      "learning_todo": [],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:07.926Z",
+    "page providers",
+    [
+      "/providers",
+      "\"S StudyFlow 学流 学习空间 学习工作台 AI 智能对话 个人知识库 AI 学习工具 智能录音 OCR 识别 学习笔记 自动化助手 QQ Bot 定时任务 消息与通信 消息中心 邮件收发 系统管理 模型服务 系统设置 S SfAudit [email] 退出登录 STUDYFLOW WORKSPACE 模型服务 S MODEL SERVICES 模型服务 0 没有匹配的供应商 添加模型供应商 添加一个模型供应商 统一管理你的 AI 模型连接和模型配置。 添加模型供应商\"",
+      [
+        [
+          "POST",
+          "/api/auth/register",
+          201
+        ],
+        [
+          "POST",
+          "/api/auth/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "POST",
+          "/api/auth/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ]
+      ]
+    ]
+  ],
+  [
+    "2026-12-28T05:29:09.450Z",
+    "page dashboard",
+    [
+      "/dashboard",
+      "\"S StudyFlow 学流 学习空间 学习工作台 AI 智能对话 个人知识库 AI 学习工具 智能录音 OCR 识别 学习笔记 自动化助手 QQ Bot 定时任务 消息与通信 消息中心 邮件收发 系统管理 模型服务 系统设置 S SfAudit [email] 退出登录 STUDYFLOW WORKSPACE 学习工作台 S 2026-12-28 · 星期一 中午好，SfAudit 把零散的资料变成清晰的知识，让每一次学习都有收获。 12月28日 星期一 每日学习建议 · 通用建议 从一个小目标开始 学习数据还不足，尚未形成个性化学习分析。先选一个想弄懂的问题。 自主选择一个知识点 · 15 分钟 开始 AI 对话 重新生成 - 今日暂无可勾选的学习任务 今日学习 0 秒 / 目标 60 分钟 快捷开始 选择一个入口，继续你的学习流程 新建 AI 对话 向 AI 提问和梳理知识 上传学习资料 PDF 文档加入知识库 开始课堂录音 记录并整理课堂内容 识别图片文字 提取板书和题目内容 本周学习时长 0 秒 上周同期暂无时长 知识库文档 0份 待处理 0 · 失败 0 本周完成任务 0项 本周暂无计划 连续学习 0天 最长记录 0 天 今日待办 完成计划，保持学习节奏 查看逾期 暂无学习计划 添加学习任务 学习趋势 最近 7 天学习时长 查看 30 \"",
+      [
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ]
+      ]
+    ]
+  ],
+  [
+    "2026-12-28T05:29:09.903Z",
+    "PATCH /users/me",
+    {
+      "id": "196844866",
+      "bio": "SF-Test",
+      "role": "USER",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-28T05:29:01.600Z",
+      "updatedAt": "2026-12-28T05:29:09.901Z",
+      "lastLoginAt": "2026-12-28T05:29:05.481Z"
+    }
+  ],
+  [
+    "2026-12-28T05:29:09.910Z",
+    "GET /users/me/statistics",
+    {
+      "totalStudyMinutes": 0,
+      "totalConversations": 0,
+      "totalNotes": 0,
+      "completedTasks": 0,
+      "todayStudySeconds": 0,
+      "weekStudySeconds": 0,
+      "monthStudySeconds": 0,
+      "totalStudySeconds": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:09.916Z",
+    "GET /settings/learning",
+    {
+      "dailyGoalMinutes": 60,
+      "teachingStyle": "step-by-step",
+      "summaryDetail": "balanced",
+      "knowledgeFormat": "outline",
+      "reviewTime": "20:00",
+      "autoKnowledgePoints": false,
+      "autoReviewSuggestions": true,
+      "memoryConsent": false,
+      "revision": 0,
+      "timezone": "Asia/Shanghai"
+    }
+  ],
+  [
+    "2026-12-28T05:29:11.017Z",
+    "page settings",
+    [
+      "/settings",
+      "\"S StudyFlow 学流 学习空间 学习工作台 AI 智能对话 个人知识库 AI 学习工具 智能录音 OCR 识别 学习笔记 自动化助手 QQ Bot 定时任务 消息与通信 消息中心 邮件收发 系统管理 模型服务 系统设置 S SfAuditNew [email] 退出登录 STUDYFLOW WORKSPACE 系统设置 S 偏好与账户配置 系统设置 外观偏好自动保存 设置 通用设置 外观设置 模型偏好 对话设置 联网搜索 学习偏好 通知设置 存储与数据 隐私与安全 关于软件 通用设置 通用设置 城市与天气 城市设置保存在当前账户，同步到学习工作台和 AI 智能对话首页。 显示当地天气 仅在你主动点击“使用定位”时申请浏览器定位权限。 城市 输入城市名，或主动授权一次定位；不保存精确坐标。 使用定位 高德 Web 服务 Key 仅自动定位需要，按账户加密保存。手动填写城市无需 Key。 保存 Key 申请高德 Key 温度单位 摄氏度（°C） 华氏度（°F） 基本偏好 设置 StudyFlow 的基础使用方式。 界面语言 当前仅提供简体中文界面。 简体中文 English（暂未提供） 时间显示 学习记录和任务时间统一以北京时间展示，不改变已有任务的执行规则。 北京时间（UTC+8） 默认首页 登录后打开的页面。 AI 智能对话 学习工作台 恢\"",
+      [
+        [
+          "PATCH",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/chat",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/amap-key",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ]
+      ]
+    ]
+  ],
+  [
+    "2026-12-28T05:29:14.490Z",
+    "after reload",
+    "95"
+  ],
+  [
+    "2026-12-28T05:29:14.497Z",
+    "GET /settings/learning",
+    {
+      "dailyGoalMinutes": 95,
+      "teachingStyle": "step-by-step",
+      "summaryDetail": "balanced",
+      "knowledgeFormat": "outline",
+      "reviewTime": "20:00",
+      "autoKnowledgePoints": false,
+      "autoReviewSuggestions": true,
+      "memoryConsent": false,
+      "revision": 1,
+      "timezone": "Asia/Shanghai"
+    }
+  ],
+  [
+    "2026-12-28T05:29:14.505Z",
+    "PUT /settings/learning",
+    {
+      "error": "数据已更新，请重新加载后再操作",
+      "status": 409,
+      "code": "LEARNING_CHANGED"
+    }
+  ],
+  [
+    "2026-12-28T05:29:14.510Z",
+    "GET /settings/chat",
+    {
+      "sendShortcut": "enter",
+      "streaming": true,
+      "autoTitle": true,
+      "markdown": true,
+      "math": true,
+      "codeHighlight": true,
+      "showModel": true,
+      "showLatency": false,
+      "systemPrompt": "",
+      "temperature": null,
+      "topP": null,
+      "contextWindow": null,
+      "contextStrategy": "balanced",
+      "revision": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:14.525Z",
+    "PUT /settings/chat",
+    {
+      "sendShortcut": "enter",
+      "streaming": true,
+      "autoTitle": false,
+      "markdown": true,
+      "math": true,
+      "codeHighlight": true,
+      "showModel": true,
+      "showLatency": false,
+      "systemPrompt": "",
+      "temperature": null,
+      "topP": null,
+      "contextWindow": null,
+      "contextStrategy": "recent",
+      "revision": 1
+    }
+  ],
+  [
+    "2026-12-28T05:29:15.893Z",
+    "GET /settings/chat",
+    {
+      "sendShortcut": "enter",
+      "streaming": true,
+      "autoTitle": false,
+      "markdown": true,
+      "math": true,
+      "codeHighlight": true,
+      "showModel": true,
+      "showLatency": false,
+      "systemPrompt": "",
+      "temperature": null,
+      "topP": null,
+      "contextWindow": null,
+      "contextStrategy": "recent",
+      "revision": 1
+    }
+  ],
+  [
+    "2026-12-28T05:29:15.897Z",
+    "GET /settings/learning",
+    {
+      "dailyGoalMinutes": 95,
+      "teachingStyle": "step-by-step",
+      "summaryDetail": "balanced",
+      "knowledgeFormat": "outline",
+      "reviewTime": "20:00",
+      "autoKnowledgePoints": false,
+      "autoReviewSuggestions": true,
+      "memoryConsent": false,
+      "revision": 1,
+      "timezone": "Asia/Shanghai"
+    }
+  ],
+  [
+    "2026-12-28T05:29:15.907Z",
+    "GET /workspace/overview",
+    {
+      "welcome": {
+        "nickname": "SfAuditNew",
+        "date": "2026-12-28",
+        "weekday": "星期一",
+        "timezone": "Asia/Shanghai",
+        "greeting": "中午好"
+      },
+      "progress": {
+        "planned": 0,
+        "completed": 0,
+        "percent": null,
+        "targetMinutes": 95,
+        "studySeconds": 0
+      },
+      "statistics": {
+        "weekSeconds": 0,
+        "previousWeekSeconds": 0,
+        "changePercent": null,
+        "todaySeconds": 0,
+        "documents": {
+          "total": 0,
+          "parsed": 0,
+          "indexed": 0,
+          "pending": 0,
+          "failed": 0
+        },
+        "weekCompleted": 0,
+        "weekPlanned": 0,
+        "weekCompletionPercent": null,
+        "streak": 0,
+        "longestStreak": 0,
+        "lastLearningDate": null,
+        "studiedToday": false
+      },
+      "todos": [],
+      "trend": {
+        "days": [
+          {
+            "date": "2026-12-22",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-23",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-24",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-25",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-26",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-27",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-28",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          }
+        ],
+        "totalSeconds": 0
+      },
+      "activities": []
+    }
+  ],
+  [
+    "2026-12-28T05:29:15.913Z",
+    "GET /workspace/daily-suggestion",
+    {
+      "title": "从一个小目标开始",
+      "content": "学习数据还不足，尚未形成个性化学习分析。先选一个想弄懂的问题。",
+      "recommendedContent": "自主选择一个知识点",
+      "recommendedMinutes": 15,
+      "recommendedActions": [
+        "添加一项学习待办",
+        "用自己的话总结收获"
+      ],
+      "sources": [],
+      "modelId": null,
+      "status": "GENERIC",
+      "generatedAt": "2026-12-28T05:29:14.808953700Z"
+    }
+  ],
+  [
+    "2026-12-28T05:29:15.920Z",
+    "POST /users/me/data/delete",
+    {
+      "error": "该类数据尚未接入清理接口",
+      "status": 501,
+      "code": "DATA_KIND_UNAVAILABLE"
+    }
+  ],
+  [
+    "2026-12-28T05:29:16.321Z",
+    "SQL created",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [
+        {
+          "daily_study_goal_minutes": "95",
+          "learning_revision": "1",
+          "chat_auto_title": "FALSE",
+          "chat_context_strategy": "recent",
+          "learning_memory_enabled": "FALSE"
+        }
+      ],
+      "learning_todo": [
+        {
+          "status": "OPEN",
+          "deleted": "FALSE"
+        }
+      ],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:16.876Z",
+    "GET /users/me/statistics",
+    {
+      "totalStudyMinutes": 0,
+      "totalConversations": 0,
+      "totalNotes": 0,
+      "completedTasks": 1,
+      "todayStudySeconds": 0,
+      "weekStudySeconds": 0,
+      "monthStudySeconds": 0,
+      "totalStudySeconds": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:16.886Z",
+    "GET /workspace/overview",
+    {
+      "welcome": {
+        "nickname": "SfAuditNew",
+        "date": "2026-12-28",
+        "weekday": "星期一",
+        "timezone": "Asia/Shanghai",
+        "greeting": "中午好"
+      },
+      "progress": {
+        "planned": 1,
+        "completed": 1,
+        "percent": 100,
+        "targetMinutes": 95,
+        "studySeconds": 0
+      },
+      "statistics": {
+        "weekSeconds": 0,
+        "previousWeekSeconds": 0,
+        "changePercent": null,
+        "todaySeconds": 0,
+        "documents": {
+          "total": 0,
+          "parsed": 0,
+          "indexed": 0,
+          "pending": 0,
+          "failed": 0
+        },
+        "weekCompleted": 1,
+        "weekPlanned": 1,
+        "weekCompletionPercent": 100,
+        "streak": 1,
+        "longestStreak": 1,
+        "lastLearningDate": "2026-12-28",
+        "studiedToday": true
+      },
+      "todos": [
+        {
+          "id": "961063",
+          "title": "SF-TODO",
+          "description": "",
+          "priority": "NORMAL",
+          "status": "COMPLETED",
+          "scheduledAt": "2026-12-28T05:29:00Z",
+          "dueAt": null,
+          "completedAt": "2026-12-28T05:29:16.353Z",
+          "sourceType": null,
+          "sourceId": null
+        }
+      ],
+      "trend": {
+        "days": [
+          {
+            "date": "2026-12-22",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-23",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-24",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-25",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-26",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-27",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-28",
+            "studySeconds": 0,
+            "completedTasks": 1,
+            "activities": 1
+          }
+        ],
+        "totalSeconds": 0
+      },
+      "activities": [
+        {
+          "type": "TASK_COMPLETE",
+          "title": "SF-TODO",
+          "summary": "完成学习待办",
+          "occurredAt": "2026-12-28T05:29:16.353Z",
+          "sourceId": "961063",
+          "path": "/dashboard"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:17.010Z",
+    "SQL complete1",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [
+        {
+          "daily_study_goal_minutes": "95",
+          "learning_revision": "1",
+          "chat_auto_title": "FALSE",
+          "chat_context_strategy": "recent",
+          "learning_memory_enabled": "FALSE"
+        }
+      ],
+      "learning_todo": [
+        {
+          "status": "COMPLETED",
+          "deleted": "FALSE"
+        }
+      ],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.030Z",
+    "GET /users/me/statistics",
+    {
+      "totalStudyMinutes": 0,
+      "totalConversations": 0,
+      "totalNotes": 0,
+      "completedTasks": 0,
+      "todayStudySeconds": 0,
+      "weekStudySeconds": 0,
+      "monthStudySeconds": 0,
+      "totalStudySeconds": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.039Z",
+    "GET /workspace/overview",
+    {
+      "welcome": {
+        "nickname": "SfAuditNew",
+        "date": "2026-12-28",
+        "weekday": "星期一",
+        "timezone": "Asia/Shanghai",
+        "greeting": "中午好"
+      },
+      "progress": {
+        "planned": 1,
+        "completed": 0,
+        "percent": 0,
+        "targetMinutes": 95,
+        "studySeconds": 0
+      },
+      "statistics": {
+        "weekSeconds": 0,
+        "previousWeekSeconds": 0,
+        "changePercent": null,
+        "todaySeconds": 0,
+        "documents": {
+          "total": 0,
+          "parsed": 0,
+          "indexed": 0,
+          "pending": 0,
+          "failed": 0
+        },
+        "weekCompleted": 0,
+        "weekPlanned": 1,
+        "weekCompletionPercent": 0,
+        "streak": 0,
+        "longestStreak": 0,
+        "lastLearningDate": null,
+        "studiedToday": false
+      },
+      "todos": [
+        {
+          "id": "961063",
+          "title": "SF-TODO",
+          "description": "",
+          "priority": "NORMAL",
+          "status": "OPEN",
+          "scheduledAt": "2026-12-28T05:29:00Z",
+          "dueAt": null,
+          "completedAt": null,
+          "sourceType": null,
+          "sourceId": null
+        }
+      ],
+      "trend": {
+        "days": [
+          {
+            "date": "2026-12-22",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-23",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-24",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-25",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-26",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-27",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          },
+          {
+            "date": "2026-12-28",
+            "studySeconds": 0,
+            "completedTasks": 0,
+            "activities": 0
+          }
+        ],
+        "totalSeconds": 0
+      },
+      "activities": []
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.166Z",
+    "SQL complete0",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [
+        {
+          "daily_study_goal_minutes": "95",
+          "learning_revision": "1",
+          "chat_auto_title": "FALSE",
+          "chat_context_strategy": "recent",
+          "learning_memory_enabled": "FALSE"
+        }
+      ],
+      "learning_todo": [
+        {
+          "status": "OPEN",
+          "deleted": "FALSE"
+        }
+      ],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_user_exports": [],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.184Z",
+    "POST /notes",
+    {
+      "id": "1",
+      "title": "SF-Note",
+      "summary": "SF-MARK-A",
+      "favorite": false,
+      "pinned": false,
+      "version": 1,
+      "wordCount": 9,
+      "createdAt": "2026-12-28T05:29:18.179Z",
+      "updatedAt": "2026-12-28T05:29:18.179Z",
+      "deletedAt": null,
+      "sourceType": "MANUAL",
+      "folderId": null,
+      "tags": [],
+      "content": "SF-MARK-A",
+      "sourceId": null,
+      "contentFormat": "MARKDOWN"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.195Z",
+    "PATCH /notes/1",
+    {
+      "error": "数据读写失败，请联系管理员，追踪编号：a6e245",
+      "status": 500,
+      "code": "DATABASE_ERROR"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.202Z",
+    "GET /notes/1",
+    {
+      "id": "1",
+      "title": "SF-Note",
+      "summary": "SF-MARK-A",
+      "favorite": false,
+      "pinned": false,
+      "version": 1,
+      "wordCount": 9,
+      "createdAt": "2026-12-28T05:29:18.179Z",
+      "updatedAt": "2026-12-28T05:29:18.179Z",
+      "deletedAt": null,
+      "sourceType": "MANUAL",
+      "folderId": null,
+      "tags": [],
+      "content": "SF-MARK-A",
+      "sourceId": null,
+      "contentFormat": "MARKDOWN"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.209Z",
+    "GET /notes?keyword=SF-",
+    {
+      "items": [
+        {
+          "id": "1",
+          "title": "SF-Note",
+          "summary": "SF-MARK-A",
+          "favorite": false,
+          "pinned": false,
+          "version": 1,
+          "wordCount": 9,
+          "createdAt": "2026-12-28T05:29:18.179Z",
+          "updatedAt": "2026-12-28T05:29:18.179Z",
+          "deletedAt": null,
+          "sourceType": "MANUAL",
+          "folderId": null,
+          "tags": []
+        }
+      ],
+      "total": 1
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.215Z",
+    "GET /notes?keyword=missing",
+    {
+      "items": [],
+      "total": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.222Z",
+    "GET /notes/1/export?format=md",
+    {
+      "type": "text/markdown",
+      "size": 9,
+      "marker": true,
+      "zip": false,
+      "keys": [],
+      "noteBody": false
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.228Z",
+    "POST /note-folders",
+    {
+      "id": "1",
+      "parentId": null,
+      "name": "SF-A"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.236Z",
+    "PATCH /note-folders/1",
+    {
+      "id": "1",
+      "parentId": null,
+      "name": "SF-B"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.241Z",
+    "GET /note-folders",
+    [
+      {
+        "id": "1",
+        "parentId": null,
+        "name": "SF-B"
+      }
+    ]
+  ],
+  [
+    "2026-12-28T05:29:18.247Z",
+    "DELETE /note-folders/1",
+    {
+      "empty": true
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.252Z",
+    "GET /note-folders",
+    []
+  ],
+  [
+    "2026-12-28T05:29:18.258Z",
+    "POST /note-tags",
+    {
+      "id": "1",
+      "noteCount": 0,
+      "name": "SF-A"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.264Z",
+    "PATCH /note-tags/1",
+    {
+      "id": "1",
+      "noteCount": 0,
+      "name": "SF-B"
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.270Z",
+    "GET /note-tags",
+    [
+      {
+        "id": "1",
+        "noteCount": 0,
+        "name": "SF-B"
+      }
+    ]
+  ],
+  [
+    "2026-12-28T05:29:18.276Z",
+    "DELETE /note-tags/1",
+    {
+      "empty": true
+    }
+  ],
+  [
+    "2026-12-28T05:29:18.282Z",
+    "GET /note-tags",
+    []
+  ],
+  [
+    "2026-12-28T05:29:19.395Z",
+    "page notes",
+    [
+      "/notes",
+      "\"S StudyFlow 学流 学习空间 学习工作台 AI 智能对话 个人知识库 AI 学习工具 智能录音 OCR 识别 学习笔记 自动化助手 QQ Bot 定时任务 消息与通信 消息中心 邮件收发 系统管理 模型服务 系统设置 S SfAuditNew [email] 退出登录 STUDYFLOW WORKSPACE 学习笔记 S 笔记空间 新建笔记 全部笔记 最近编辑 我的收藏 置顶笔记 AI 生成笔记 回收站 文件夹 暂无文件夹 标签 暂无标签 全部笔记 1 篇笔记 笔记排序 最近编辑 最近创建 标题名称 最早编辑 来源筛选 所有来源 手动记录 AI 智能对话 智能录音 OCR 识别 个人知识库 文件导入 QQ Bot SF-Note SF-MARK-A 2026-12-28 13:29 手动记录 未分类 · 手动记录 已保存 AI 助手 创建于 2026-12-28 13:29:18 · 9 字 ↶ ↷ H1 H2 H3 B I S • 1. ☐ ❝ </> { } ▦ ↗ — 编辑 分屏 预览\"",
+      [
+        [
+          "GET",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/memory",
+          200
+        ],
+        [
+          "PUT",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/memory",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/chat",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "PUT",
+          "/api/settings/learning",
+          409
+        ],
+        [
+          "GET",
+          "/api/settings/chat",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "PUT",
+          "/api/settings/chat",
+          200
+        ],
+        [
+          "POST",
+          "/api/auth/login",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/chat",
+          200
+        ],
+        [
+          "GET",
+          "/api/settings/learning",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/me/data/delete",
+          501
+        ],
+        [
+          "POST",
+          "/api/workspace/todos",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/daily-suggestion",
+          200
+        ],
+        [
+          "GET",
+          "/api/bots/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/workspace/todos/961063/status",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "PATCH",
+          "/api/workspace/todos/961063/status",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/reminders",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/workspace/overview",
+          200
+        ],
+        [
+          "POST",
+          "/api/notes",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/notes/1",
+          500
+        ],
+        [
+          "GET",
+          "/api/notes/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/notes",
+          200
+        ],
+        [
+          "GET",
+          "/api/notes",
+          200
+        ],
+        [
+          "GET",
+          "/api/notes/1/export",
+          200
+        ],
+        [
+          "POST",
+          "/api/note-folders",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/note-folders/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-folders",
+          200
+        ],
+        [
+          "DELETE",
+          "/api/note-folders/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-folders",
+          200
+        ],
+        [
+          "POST",
+          "/api/note-tags",
+          200
+        ],
+        [
+          "PATCH",
+          "/api/note-tags/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-tags",
+          200
+        ],
+        [
+          "DELETE",
+          "/api/note-tags/1",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-tags",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-folders",
+          200
+        ],
+        [
+          "GET",
+          "/api/notes",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/note-tags",
+          200
+        ],
+        [
+          "GET",
+          "/api/notes/1",
+          200
+        ]
+      ]
+    ]
+  ],
+  [
+    "2026-12-28T05:29:19.802Z",
+    "GET /users/me/statistics",
+    {
+      "totalStudyMinutes": 0,
+      "totalConversations": 0,
+      "totalNotes": 1,
+      "completedTasks": 0,
+      "todayStudySeconds": 0,
+      "weekStudySeconds": 0,
+      "monthStudySeconds": 0,
+      "totalStudySeconds": 0
+    }
+  ],
+  [
+    "2026-12-28T05:29:19.808Z",
+    "POST /users/me/data/export",
+    {
+      "error": "目前仅支持 JSON 导出",
+      "status": 400,
+      "code": "INVALID_REQUEST"
+    }
+  ],
+  [
+    "2026-12-28T05:29:19.820Z",
+    "POST /users/me/data/export",
+    {
+      "id": "5b4d29",
+      "status": "completed",
+      "downloadUrl": "/api/users/me/data/export/5b4d29/download",
+      "message": "导出任务已完成，下载有效期为 24 小时"
+    }
+  ],
+  [
+    "2026-12-28T05:29:19.827Z",
+    "GET /users/me/data/export/5b4d29/download",
+    {
+      "type": "application/json",
+      "size": 335,
+      "marker": true,
+      "zip": false,
+      "keys": [
+        "version",
+        "requestedTypes",
+        "generatedAt",
+        "notes",
+        "truncatedSections"
+      ],
+      "noteBody": true
+    }
+  ],
+  [
+    "2026-12-28T05:29:19.957Z",
+    "SQL export",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "1",
+          "devices": "1"
+        }
+      ],
+      "studyflow_user_preferences": [
+        {
+          "daily_study_goal_minutes": "95",
+          "learning_revision": "1",
+          "chat_auto_title": "FALSE",
+          "chat_context_strategy": "recent",
+          "learning_memory_enabled": "FALSE"
+        }
+      ],
+      "learning_todo": [
+        {
+          "status": "OPEN",
+          "deleted": "FALSE"
+        }
+      ],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_exports": [
+        {
+          "format": "json",
+          "bytes": "335"
+        }
+      ],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ],
+  [
+    "2026-12-28T05:29:21.075Z",
+    "page profile",
+    [
+      "/profile",
+      "\"S StudyFlow 学流 学习空间 学习工作台 AI 智能对话 个人知识库 AI 学习工具 智能录音 OCR 识别 学习笔记 自动化助手 QQ Bot 定时任务 消息与通信 消息中心 邮件收发 系统管理 模型服务 系统设置 S SfAuditNew [email] 退出登录 STUDYFLOW WORKSPACE 个人中心 S S SfAuditNew 个人账户 [email] 未验证 加入于 2026-12-28 ID：196844866 编辑资料 累计学习时长 0 分钟 今日学习时长 0 分钟 AI 对话次数 0 次 学习笔记 1 篇 已完成学习任务 0 项 个人资料 账号安全 第三方绑定 学习档案 数据管理 基本资料 管理你的个人信息，让 StudyFlow 更了解你。 个人头像 为你的学习空间增添个性 S 上传头像 恢复默认 支持 JPG、PNG、WebP，文件大小不超过 5MB 用户名 * 你在 StudyFlow 中的展示名称 2～20 个字符，支持中文、英文、数字及常用字符 邮箱地址 用于登录与接收账户通知 如需更换邮箱，请前往账号安全 完成身份验证 个人简介 一句话介绍自己或学习愿景 7 / 200 分享一点关于你的事，让每一次交流更有温度。 User ID 账户的系统唯一标识 19684486\"",
+      [
+        [
+          "GET",
+          "/api/notifications/stream",
+          429
+        ],
+        [
+          "GET",
+          "/api/users/me/statistics",
+          200
+        ],
+        [
+          "POST",
+          "/api/users/me/data/export",
+          400
+        ],
+        [
+          "POST",
+          "/api/users/me/data/export",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me/data/export/5b4d29/download",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/providers",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/stream",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/ai/models/preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/location/current",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me",
+          200
+        ],
+        [
+          "GET",
+          "/api/users/me/statistics",
+          200
+        ],
+        [
+          "GET",
+          "/api/notification-preferences",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications/summary",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ],
+        [
+          "GET",
+          "/api/notifications",
+          200
+        ]
+      ]
+    ]
+  ],
+  [
+    "2026-12-28T05:29:22.461Z",
+    "SQL logout",
+    {
+      "studyflow_users": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_login_devices": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_sessions": [
+        {
+          "n": "0",
+          "devices": "0"
+        }
+      ],
+      "studyflow_user_preferences": [
+        {
+          "daily_study_goal_minutes": "95",
+          "learning_revision": "1",
+          "chat_auto_title": "FALSE",
+          "chat_context_strategy": "recent",
+          "learning_memory_enabled": "FALSE"
+        }
+      ],
+      "learning_todo": [
+        {
+          "status": "OPEN",
+          "deleted": "FALSE"
+        }
+      ],
+      "learning_interval": [
+        {
+          "n": "0",
+          "ms": null
+        }
+      ],
+      "studyflow_notes": [
+        {
+          "n": "1"
+        }
+      ],
+      "studyflow_user_exports": [
+        {
+          "format": "json",
+          "bytes": "335"
+        }
+      ],
+      "knowledge_base": [
+        {
+          "n": "0"
+        }
+      ],
+      "knowledge_document": [],
+      "knowledge_chunk": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_attachments": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_scheduled_tasks": [],
+      "studyflow_task_instances": [
+        {
+          "n": "0",
+          "ids": "0"
+        }
+      ],
+      "studyflow_task_execution_logs": [],
+      "studyflow_notifications": [],
+      "ai_model_test_logs": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_mail_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "studyflow_bot_messages": [
+        {
+          "n": "0"
+        }
+      ],
+      "chat_conversations": [
+        {
+          "n": "0"
+        }
+      ]
+    }
+  ]
+]

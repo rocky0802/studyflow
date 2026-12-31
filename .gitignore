@@ -12,6 +12,14 @@ frontend/.env.local
 frontend/.env.*.local
 
 # Build output and dependency caches
+.venv/
+__pycache__/
+.pytest_cache/
+*.onnx
+*.onnx.data
+*.pyc
+backend/.m2-cache/
+reasoning-shot-small.png
 backend/target/
 backend/.maven-cache/
 backend/.m2/
@@ -19,9 +27,21 @@ frontend/node_modules/
 frontend/dist/
 
 # Runtime data and logs
+/data/
+/uploads/
+/backend/uploads/
+/deploy/qdrant.env
+/deploy/storage/
+/ocr-service/models/
+*.mv.db
+*.sqlite
+*.sqlite3
+*.safetensors
 backend/data/
 backend/*.log
 *.log
+logs/
+studyflow-*.log.gz
 
 # OS files
 .DS_Store

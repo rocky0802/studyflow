@@ -1,0 +1,11 @@
+ALTER TABLE studyflow_scheduled_tasks ADD COLUMN deleted_at TIMESTAMP(3) NULL;
+ALTER TABLE studyflow_task_execution_logs MODIFY COLUMN started_at TIMESTAMP(3) NULL DEFAULT NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN task_type_snapshot VARCHAR(32) NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN trace_id VARCHAR(36) NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN available_at TIMESTAMP(3) NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN request_key VARCHAR(64) NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN notification_result VARCHAR(32) NULL;
+ALTER TABLE studyflow_task_execution_logs ADD COLUMN notification_id VARCHAR(36) NULL;
+CREATE UNIQUE INDEX uk_task_manual_request ON studyflow_task_execution_logs(task_id, request_key);
+CREATE INDEX idx_task_execution_latest ON studyflow_task_execution_logs(task_id, created_at, execution_id);
+CREATE INDEX idx_task_execution_queue ON studyflow_task_execution_logs(execution_status, available_at);

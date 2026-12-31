@@ -1,14 +1,18 @@
 server:
   port: 8080
+  forward-headers-strategy: none
   error:
     include-message: never
 spring:
+  main:
+    banner-mode: "off"
   config:
-    import: optional:file:./.env[.properties]
+    # Support both IntelliJ's backend working directory and running from the repository root.
+    import: optional:file:./.env[.properties],optional:file:./backend/.env[.properties]
   application:
     name: studyflow-backend
   datasource:
-    url: ${DB_URL:jdbc:mysql://192.168.1.211:3306/studyflow?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}
+    url: ${DB_URL:jdbc:mysql://192.168.1.211:3306/studyflow?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: ${DB_DRIVER:com.mysql.cj.jdbc.Driver}
@@ -36,14 +40,71 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
+mybatis-plus:
+  global-config:
+    banner: false
 studyflow:
+  server:
+    # Opt in only on dev hosts where the default Java NIO selector cannot start.
+    tomcat-nio2: ${STUDYFLOW_TOMCAT_NIO2:false}
+  logging:
+    directory: ${STUDYFLOW_LOG_DIR:./logs}
+    max-history: ${STUDYFLOW_LOG_MAX_HISTORY:5}
+    max-file-size: ${STUDYFLOW_LOG_MAX_FILE_SIZE:50MB}
+    total-size-cap: ${STUDYFLOW_LOG_TOTAL_SIZE_CAP:1GB}
+    level: ${STUDYFLOW_LOG_LEVEL:INFO}
+    startup-console-level: ${STUDYFLOW_LOG_STARTUP_CONSOLE_LEVEL:INFO}
+    slow-ms: ${STUDYFLOW_LOG_SLOW_MS:2000}
+  attachments:
+    directory: ${CHAT_ATTACHMENT_DIRECTORY:${PROFILE_STORAGE_DIRECTORY:./data}/chat-attachments}
+    image: ${CHAT_IMAGE_LIMIT:20MB}
+    document: ${CHAT_DOCUMENT_LIMIT:50MB}
+    audio: ${CHAT_AUDIO_LIMIT:100MB}
+    count: ${CHAT_ATTACHMENT_COUNT:10}
+    ttl-hours: ${CHAT_ATTACHMENT_TTL_HOURS:24}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  allowed-origins: ${APP_ALLOWED_ORIGINS:${FRONTEND_URL:http://localhost:5173}}
+  public-base-url: ${APP_PUBLIC_BASE_URL:}
   profile:
     storage-directory: ${PROFILE_STORAGE_DIRECTORY:./data}
     mail-from: ${SMTP_FROM:}
   ai:
+    allowed-origins: ${AI_ALLOWED_ORIGINS:http://192.168.1.211:3000,https://api.openai.com,https://api.deepseek.com,https://dashscope.aliyuncs.com,https://open.bigmodel.cn,https://api.siliconflow.cn,https://api.anthropic.com,https://generativelanguage.googleapis.com}
+    image-download-origins: ${AI_IMAGE_DOWNLOAD_ORIGINS:}
+    image-directory: ${AI_IMAGE_DIRECTORY:${PROFILE_STORAGE_DIRECTORY:./data}/ai-images}
+    image-timeout-ms: ${AI_IMAGE_TIMEOUT_MS:300000}
     encryption-key: ${MODEL_ENCRYPTION_KEY:}
+    no-system-role-models: ${AI_NO_SYSTEM_ROLE_MODELS:}
+  search:
+    tavily-base: ${TAVILY_BASE_URL:https://api.tavily.com}
+    searxng-base: ${SEARXNG_BASE_URL:}
+    # Exact origins for user-configured search endpoints, for example https://search.example.org.
+    allowed-origins: ${SEARCH_ALLOWED_ORIGINS:}
+  location:
+    geocoding:
+      provider: ${MAP_GEOCODING_PROVIDER:amap}
+      amap-key: ${AMAP_WEB_SERVICE_KEY:}
+      amap-base-url: ${AMAP_BASE_URL:https://restapi.amap.com}
+      mapbox-token: ${MAPBOX_ACCESS_TOKEN:}
+      mapbox-base-url: ${MAPBOX_BASE_URL:https://api.mapbox.com}
+      connect-timeout: ${GEOCODING_CONNECT_TIMEOUT:3s}
+      read-timeout: ${GEOCODING_READ_TIMEOUT:6s}
+      requests-per-minute: ${GEOCODING_RATE_LIMIT:60}
+      cache-minutes: ${GEOCODING_CACHE_MINUTES:30}
+      rate-limit-retry-after-seconds: ${GEOCODING_RETRY_AFTER_SECONDS:30}
+  weather:
+    forecast-base-url: ${WEATHER_API_BASE_URL:https://api.open-meteo.com}
+    geocoding-base-url: ${WEATHER_GEOCODING_BASE_URL:https://geocoding-api.open-meteo.com}
+    connect-timeout: ${WEATHER_CONNECT_TIMEOUT:3s}
+    read-timeout: ${WEATHER_READ_TIMEOUT:6s}
+    requests-per-minute: ${WEATHER_RATE_LIMIT:60}
+    cache-minutes: ${WEATHER_CACHE_MINUTES:20}
+    rate-limit-retry-after-seconds: ${WEATHER_RETRY_AFTER_SECONDS:30}
   bot:
     # Comma-separated host or host:port entries for intentionally local OneBot services.
     allowed-endpoints: ${BOT_ALLOWED_ENDPOINTS:}
+  mail:
+    storage-directory: ${MAIL_STORAGE_DIRECTORY:./data/mail}
+    credential-encryption-key: ${MAIL_CREDENTIAL_ENCRYPTION_KEY:}
+    allowed-server-hosts: ${MAIL_ALLOWED_SERVER_HOSTS:}
   avatar-directory: ${AVATAR_DIRECTORY:./data/avatars}

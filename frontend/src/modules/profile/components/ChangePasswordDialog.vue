@@ -2,9 +2,10 @@
 import { reactive, ref } from 'vue';
 import AppIcon from '@/shared/components/AppIcon.vue';
 import ProfileDialog from './ProfileDialog.vue';
-import { profileApi, requireProfileBackend } from '../api/profile.api';
-import { errorText, useProfileUi } from '../composables/useProfileUi';
-defineProps<{ open: boolean }>(); const emit = defineEmits<{ close: [] }>(); const ui = useProfileUi();
+import { profileApi } from '../api/profile.api';
+import { errorText } from '../composables/useProfileUi';
+import { useAccountChange } from '../composables/useAccountChange';
+defineProps<{ open: boolean }>(); const emit = defineEmits<{ close: [] }>(); const account = useAccountChange();
 const form = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' });
 const fields = [{ id: 'currentPassword', label: '当前密码', autocomplete: 'current-password' }, { id: 'newPassword', label: '新密码', autocomplete: 'new-password' }, { id: 'confirmPassword', label: '确认新密码', autocomplete: 'new-password' }] as const;
 const visible = reactive({ currentPassword: false, newPassword: false, confirmPassword: false }); const busy = ref(false); const error = ref('');
@@ -16,7 +17,11 @@ async function submit() {
   if (form.newPassword === form.currentPassword) { error.value = '新密码不能与当前密码相同。'; return; }
   if (form.confirmPassword !== form.newPassword) { error.value = '两次新密码输入不一致。'; return; }
   busy.value = true;
-  try { requireProfileBackend(); await profileApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword }); busy.value = false; close(); ui.notify('密码已更新，请按服务器要求重新登录'); }
+  try {
+    account.check();
+    await profileApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+    await account.signOut('password');
+  }
   catch (e) { error.value = errorText(e); } finally { busy.value = false; }
 }
 </script>
