@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-INSTALL_DIR="${QDRANT_INSTALL_DIR:-/home/jing/docker/qdrant}"
+INSTALL_DIR="${QDRANT_INSTALL_DIR:-$HOME/docker/qdrant}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_SOURCE="${QDRANT_COMPOSE_SOURCE:-${SCRIPT_DIR}/compose.qdrant.yml}"
 ENV_FILE="${INSTALL_DIR}/.env"
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+validate_bind() {
+  [[ "$1" == 127.0.0.1 ]] && return
+  [[ "${QDRANT_LAN_ACCESS_CONFIRMED:-}" == 1 && "$1" == "${QDRANT_BIND_IP:-}" ]] ||
+    die 'confirm the Docker-aware LAN allowlist and set QDRANT_BIND_IP explicitly'
+  [[ "$1" =~ ^(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}$ ]] ||
+    die 'only loopback or a private IPv4 address is supported'
+  ip -4 -o addr show | awk '{split($4,a,"/"); print a[1]}' | grep -Fx "$1" >/dev/null ||
+    die 'QDRANT_BIND_IP must be assigned to this host'
+}
 for command in docker openssl curl ss sed df awk realpath; do
   command -v "$command" >/dev/null || die "missing command: $command"
 done
@@ -18,7 +27,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
   generated_key="${QDRANT_API_KEY:-$(openssl rand -hex 32)}"
   requested_ip="${QDRANT_BIND_IP:-127.0.0.1}"
   [[ "$generated_key" =~ ^[A-Za-z0-9_-]{32,}$ ]] || die 'invalid QDRANT_API_KEY'
-  [[ "$requested_ip" == 127.0.0.1 || "$requested_ip" == 192.168.1.211 ]] || die 'unsupported QDRANT_BIND_IP'
+  validate_bind "$requested_ip"
   (umask 077; set -o noclobber; cat >"$ENV_FILE" <<EOF
 QDRANT_BIND_IP=${requested_ip}
 QDRANT_DATA_DIR=${INSTALL_DIR}/storage
@@ -35,11 +44,7 @@ bind_ip="${bind_ip:-127.0.0.1}"
 data_dir="${data_dir:-$INSTALL_DIR/storage}"
 [[ "$api_key" =~ ^[A-Za-z0-9_-]{32,}$ && "$api_key" != replace-with-a-long-random-secret ]] ||
   die "$ENV_FILE must contain one real QDRANT_API_KEY (at least 32 letters, digits, underscores or hyphens)"
-case "$bind_ip" in
-  127.0.0.1) ;;
-  192.168.1.211) [[ "${QDRANT_LAN_ACCESS_CONFIRMED:-}" == 1 ]] || die 'configure and verify the Docker-aware LAN allowlist before enabling direct LAN access' ;;
-  *) die 'unsupported QDRANT_BIND_IP; wildcard/public binds are not allowed' ;;
-esac
+validate_bind "$bind_ip"
 [[ "$data_dir" == /* && "$data_dir" != *$'\n'* ]] || die 'QDRANT_DATA_DIR must be one absolute path'
 echo 'Preflight: existing containers, ports, and disks'
 docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'

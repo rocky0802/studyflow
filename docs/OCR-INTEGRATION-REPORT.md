@@ -4,10 +4,10 @@
 
 **结论：本地算法已真实接入，不能签署全部功能验收。** 浏览器选图、Java 异步调度、Python CPU 推理、持久化、校对及历史回读已连通。团队的临时存储与批量上限没有原样迁入。没有用外部模型替身证明识别能力。当前不能整仓提交、合并或上线，分支条件见第 15 节。
 
-依据：只读检查 `F:\学习\全国大学生软件创新大赛\studyflow-feature-ocr\studyflow-feature-ocr`（左列），与 `F:\学习\全国大学生软件创新大赛\studyflow`（右列）逐模块比较，包含 `git diff --no-index`、源码调用关系、依赖指纹、测试断言及实测结果。没有在团队目录安装、运行或写文件。以下路径使用这些缩写：
+依据：只读检查团队原项目（左列），与 StudyFlow 主项目（右列）逐模块比较，包含 `git diff --no-index`、源码调用关系、依赖指纹、测试断言及实测结果。没有在团队目录安装、运行或写文件。以下路径使用这些缩写：
 
 - `F` = `frontend/src/modules/ocr`；`C` = `F/components`；`W` = `F/composables/useOcrWorkspace.ts`；`V` = `F/views/OcrView.vue`。
-- `J` = `backend/src/main/java/com/studyflow`；`O` = `J/ocr`；`T` = `backend/src/test/java/com/studyflow`；`D` = `backend/src/main/resources/db/migration`；`P` = `ocr-service`。
+- `J` = `backend/src/main/java/com/studyflow`；`O` = `J/ocr`；`T` = `backend/src/test/java/com/studyflow`；`D` = `backend/src/main/resources/db/migration`；`P` 在团队原项目指 `ocr-service`，在主项目指 `services/ocr-service`。
 - `B` = `frontend/tests/ocr-browser.mjs`，隔离 Chrome + Vite + Spring Boot JAR + H2。`B-本地` 另外启动真实 FastAPI + RapidOCR/ONNX；`B-协议` 的上游为本机 HTTP 测试服务，仅验证请求、响应和处理。`U` = `frontend/tests/ocr.test.mjs`，Vue/JSDOM 或组件边界测试。`J测` = `T/ocr/OcrServiceTest.java`；`P测` = `P/test_handwriting.py`、`P/test_inference.py`。
 - **PASS**：仅指定断言通过。**FAIL**：不符合要求或执行失败。**NOT TESTED**：没有实测证据。**NOT APPLICABLE**：不存在该能力、脚本或已明确替换的实现。源码存在不等于运行通过。未使用生产账号、项目默认数据库、个人图片或真实供应商密钥。
 
@@ -138,7 +138,7 @@ Vue 有选图、拖放、粘贴、拍照入口、预览、平移缩放、旋转�
 复测时使用 JDK 21、Node 22.16.0；本机 Maven 使用 `-o -s target/recording-offline.xml -Dmaven.repo.local=.m2/repository` 和 `-DargLine=-Djdk.net.unixdomain.tmpdir=./target -Dfile.encoding=UTF-8`，不提交本机 Maven 缓存和 settings。一般环境命令如下，依赖准备与服务启动详见 [集成说明第 8 节](ocr-integration.md)。
 
 ```powershell
-Push-Location ocr-service
+Push-Location services/ocr-service
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m unittest -v test_handwriting test_inference
 Pop-Location
@@ -153,7 +153,7 @@ npm.cmd run test:profile
 npm.cmd run test:location
 node --test --test-reporter=spec
 $env:JAVA_BIN = Join-Path $env:JAVA_HOME 'bin\java.exe'
-$env:OCR_PYTHON = (Resolve-Path ..\ocr-service\.venv\Scripts\python.exe).Path
+$env:OCR_PYTHON = (Resolve-Path ..\services\ocr-service\.venv\Scripts\python.exe).Path
 node tests/ocr-browser.mjs
 Pop-Location
 ```

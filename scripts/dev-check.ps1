@@ -28,7 +28,7 @@ function Get-DevSetting([string]$Key) {
 }
 
 if (!$IsolatedH2) {
-    foreach ($key in 'DB_URL','DB_USERNAME','DB_PASSWORD','MODEL_ENCRYPTION_KEY','QDRANT_URL','REDIS_HOST') {
+    foreach ($key in 'DB_URL','DB_USERNAME','DB_PASSWORD','MODEL_ENCRYPTION_KEY','QDRANT_URL','MAIL_CREDENTIAL_ENCRYPTION_KEY') {
         $configured = if (Get-DevSetting $key) { 'set' } else { 'not set (check defaults/feature requirements)' }
         Write-Host "${key}: $configured"
     }

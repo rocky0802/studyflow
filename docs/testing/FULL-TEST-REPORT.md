@@ -14,7 +14,7 @@
 
 - `F` = `frontend/src/modules`；`U` = `frontend/tests`，短名如 `U/profile` 指 `profile.test.mjs`。`N` = Node/JSDOM，按用例使用内存对象、模拟 fetch 或存储。
 - `J` = `backend/src/main/java/com/studyflow`；`T` = `backend/src/test/java/com/studyflow`；`D` = `backend/src/main/resources/db/migration`。`A` = `T/AiChatIntegrationTest.java`；`H` = Spring/MockMvc 或 Tomcat + 独立 H2；`L` = H + 本机 HTTP/协议替身，不代表供应商推理或网络。
-- `C` = `U/typography-browser.mjs` Chrome + Vite 样式夹具，`CL` = 同脚本的真实 Spring 代理分支，`CR` = `U/recording-browser.mjs` Chrome + 模拟麦克风 + Spring；`CA` = `U/image-ui.test.mjs` 的 live composer，JSDOM + Tomcat，不是 Chrome。`CO` = `U/ocr-browser.mjs`，本机 CPU 推理和远程协议替身分开。`P` = `ocr-service`。`R` = 只读源码/配置对照，`E` = 需要独立外部环境。
+- `C` = `U/typography-browser.mjs` Chrome + Vite 样式夹具，`CL` = 同脚本的真实 Spring 代理分支，`CR` = `U/recording-browser.mjs` Chrome + 模拟麦克风 + Spring；`CA` = `U/image-ui.test.mjs` 的 live composer，JSDOM + Tomcat，不是 Chrome。`CO` = `U/ocr-browser.mjs`，本机 CPU 推理和远程协议替身分开。`P` = `services/ocr-service`。`R` = 只读源码/配置对照，`E` = 需要独立外部环境。
 
 ## 账号及个人中心
 
@@ -179,7 +179,7 @@
 ```powershell
 # backend
 mvn '-Dstudyflow.test.learning-browser=true' '-Drecording.browser=true' '-Dstudyflow.ui.integration=true' verify
-# ocr-service
+# services/ocr-service
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m unittest -v test_handwriting test_inference
 # frontend
@@ -190,7 +190,7 @@ npm.cmd run test:profile
 npm.cmd run test:location
 node --test --test-reporter=spec
 node tests/typography-browser.mjs
-$env:OCR_PYTHON=(Resolve-Path ..\ocr-service\.venv\Scripts\python.exe).Path
+$env:OCR_PYTHON=(Resolve-Path ..\services\ocr-service\.venv\Scripts\python.exe).Path
 node tests/ocr-browser.mjs
 ```
 

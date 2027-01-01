@@ -12,7 +12,7 @@ spring:
   application:
     name: studyflow-backend
   datasource:
-    url: ${DB_URL:jdbc:mysql://192.168.1.211:3306/studyflow?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/studyflow?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: ${DB_DRIVER:com.mysql.cj.jdbc.Driver}
@@ -69,7 +69,7 @@ studyflow:
     storage-directory: ${PROFILE_STORAGE_DIRECTORY:./data}
     mail-from: ${SMTP_FROM:}
   ai:
-    allowed-origins: ${AI_ALLOWED_ORIGINS:http://192.168.1.211:3000,https://api.openai.com,https://api.deepseek.com,https://dashscope.aliyuncs.com,https://open.bigmodel.cn,https://api.siliconflow.cn,https://api.anthropic.com,https://generativelanguage.googleapis.com}
+    allowed-origins: ${AI_ALLOWED_ORIGINS:https://api.openai.com,https://api.deepseek.com,https://dashscope.aliyuncs.com,https://open.bigmodel.cn,https://api.siliconflow.cn,https://api.anthropic.com,https://generativelanguage.googleapis.com}
     image-download-origins: ${AI_IMAGE_DOWNLOAD_ORIGINS:}
     image-directory: ${AI_IMAGE_DIRECTORY:${PROFILE_STORAGE_DIRECTORY:./data}/ai-images}
     image-timeout-ms: ${AI_IMAGE_TIMEOUT_MS:300000}

@@ -5,7 +5,7 @@
 ## 配置和启动
 
 1. 在 `backend/.env` 或进程环境变量配置现有 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`、`MODEL_ENCRYPTION_KEY`（32 随机字节的 Base64，已有数据不要更换）、`AI_ALLOWED_ORIGINS`（允许的模型源，包括协议和端口）、`CHAT_ATTACHMENT_DIRECTORY`（持久目录）。MySQL 使用 UTC 连接与会话时区，Java 使用 Instant，前端按 Asia/Shanghai 显示。生产请备份后走 Flyway，不手工重复导入 schema 快照。
-2. 按 [Qdrant 部署说明](../../docs/qdrant-deployment-and-acceptance.md) 在 Ubuntu 安装。默认只绑定服务器回环地址，不发布 gRPC；Windows 后端通过 SSH 隧道使用 `QDRANT_URL=http://127.0.0.1:16333`。只有配置并验证 Docker 感知的来源限制后才使用 `http://192.168.1.211:6333` 直连。将与服务器相同的 `QDRANT_API_KEY` 写入本机忽略的 `backend/.env`，不要放进 `VITE_*` 或 Git。
+2. 整站 Compose 已包含 Qdrant。若单独部署，按 [Qdrant 部署说明](../../docs/qdrant-deployment-and-acceptance.md) 在 Ubuntu 安装。默认只绑定服务器回环地址，不发布 gRPC；Windows 后端通过 SSH 隧道使用 `QDRANT_URL=http://127.0.0.1:16333`。将与服务器相同的 `QDRANT_API_KEY` 写入本机忽略的 `backend/.env`，不要放进 `VITE_*` 或 Git。
 
 ```sh
 bash deploy/install-qdrant.sh
@@ -69,6 +69,6 @@ bash deploy/install-qdrant.sh
 
 ## 验收
 
-`mvn -f backend/pom.xml -Dstudyflow.ui.integration=true package` 包含 Vue/JSDOM、嵌入式 Tomcat、H2 联调及本地 HTTP 协议夹具，不证明外部语义质量。真实 MySQL 的专用测试环境要求见根 README。
+`mvn -f backend/pom.xml -Dstudyflow.ui.integration=true package` 包含 Vue/JSDOM、嵌入式 Tomcat、H2 联调及本地 HTTP 协议夹具，不证明外部语义质量。真实 MySQL 的专用测试环境要求见 [开发与验证约定](../../docs/development.md#mysql-迁移验收)。
 
 真实服务验收脚本只允许专用测试账号。确认允许模型费用及删除本次脚本创建的测试资料、会话、知识库和附件后，向进程提供 `STUDYFLOW_RAG_CONFIRM=paid-test-and-cleanup`、`STUDYFLOW_RAG_API`（含 `/api`）、`STUDYFLOW_RAG_TOKEN`（短期测试令牌）、`STUDYFLOW_RAG_EMBEDDING`、`STUDYFLOW_RAG_CHAT`（两个模型的配置 ID）。运行 `node --test backend/scripts/knowledge-live.test.mjs`。不配置确认值时跳过，禁止使用生产账号。脚本验证唯一答案、干扰文档、片段、编号及删除后停止召回；不验证物理清理，另需在受保护的运维环境核对补偿队列和对应版本的向量。测试会产生处理通知及供应商调用记录。

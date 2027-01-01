@@ -22,9 +22,9 @@
 
 | 来源 | 目标 | 迁移方式或不迁移原因 |
 |---|---|---|
-| `ocr-service/app.py` | `ocr-service/app.py` | 提取模型初始化、EXIF 转正、左右裁片、坐标回填、单路并发；增加真实启动自检、尺寸/响应限制及通用模式参数恢复 |
-| `ocr-service/handwriting.py` | `ocr-service/handwriting.py` | 保留原图及 0.78 倍图检测、重叠去重、同排排序、数字局部投票和待核对标记；限制候选数、像素块内存和极端尺寸 |
-| `ocr-service/requirements.txt` | `ocr-service/requirements.txt` | 仅引入算法环境的五项直接依赖，单独新建虚拟环境 |
+| `ocr-service/app.py` | `services/ocr-service/app.py` | 提取模型初始化、EXIF 转正、左右裁片、坐标回填、单路并发；增加真实启动自检、尺寸/响应限制及通用模式参数恢复 |
+| `ocr-service/handwriting.py` | `services/ocr-service/handwriting.py` | 保留原图及 0.78 倍图检测、重叠去重、同排排序、数字局部投票和待核对标记；限制候选数、像素块内存和极端尺寸 |
+| `ocr-service/requirements.txt` | `services/ocr-service/requirements.txt` | 仅引入算法环境的五项直接依赖，单独新建虚拟环境 |
 | `J/OcrClient.java` | `J/LocalOcrClient.java` | 重构回环协议，增加取消、配置版本、禁止代理和重定向、响应及坐标范围校验 |
 | `J/OcrService.java` | `J/OcrService.java`、`J/OcrWorker.java`、`J/OcrRepository.java` | 迁移本地模式、语言、比例和错误处理；丢弃临时 Map、一次性消费、重复清理线程和同步任务 |
 | `J/OcrController.java` | 复用主项目 `J/OcrController.java` | 不覆盖同名路由，不切回 multipart；DTO 增加可选参数，原调用兼容 |
@@ -63,8 +63,8 @@
 | 修改 | `J/OcrRepository.java` | 任务对象及 SQL 读写 `split_ratio` |
 | 修改 | `backend/src/main/java/com/studyflow/user/UserProfileService.java` | 当前用户成功文件去重计数 |
 | 修改 | `backend/src/test/java/com/studyflow/ocr/OcrServiceTest.java` | 参数边界、越权、幂等、重试与升级回归 |
-| 新增 | `ocr-service/{app.py,handwriting.py,requirements.txt,Dockerfile,.dockerignore}` | 本地推理服务、依赖和单进程容器 |
-| 新增 | `ocr-service/{test_handwriting.py,test_inference.py}` | 算法单测和真实模型测试 |
+| 新增 | `services/ocr-service/{app.py,handwriting.py,requirements.txt,Dockerfile,.dockerignore}` | 本地推理服务、依赖和单进程容器 |
+| 新增 | `services/ocr-service/{test_handwriting.py,test_inference.py}` | 算法单测和真实模型测试 |
 | 修改 | `backend/.env.example`、`.gitignore`、`README.md` | 端口示例、忽略缓存与权重、文档入口 |
 
 无删除。没有合并团队 `pom.xml`、改写公共 URL 白名单、增加 Java 依赖或修改供应商密钥持久化逻辑。
@@ -82,7 +82,7 @@
 
 实测环境：Windows、JDK 21、Node 22.16.0、Python 3.13.5、CPU。前端 npm 与 Java Maven 依赖未因本次集成变更。Python 使用 `rapidocr==3.10.1`、`onnxruntime==1.32.0`、`fastapi==0.170.4`、`uvicorn==0.58.0`、`Pillow==13.0.0`。NumPy 和 OpenCV headless 由 RapidOCR 依赖引入。`pip check` 通过。
 
-首次初始化需联网取得权重。Windows 本机实际位置为 `ocr-service/.venv/Lib/site-packages/rapidocr/models/`，包含 `PP-OCRv6_det_small.onnx`（9,929,594 字节）、`PP-OCRv6_rec_small.onnx`（21,234,383 字节）、`ch_ppocr_mobile_v2.0_cls_mobile.onnx`（585,532 字节）。已排除虚拟环境、权重和 Python 缓存。离线部署前先在目标平台或构建镜像时预热并确认自检通过，不复制 Windows 虚拟环境到 Linux。
+首次初始化需联网取得权重。Windows 本机实际位置为 `services/ocr-service/.venv/Lib/site-packages/rapidocr/models/`，包含 `PP-OCRv6_det_small.onnx`（9,929,594 字节）、`PP-OCRv6_rec_small.onnx`（21,234,383 字节）、`ch_ppocr_mobile_v2.0_cls_mobile.onnx`（585,532 字节）。已排除虚拟环境、权重和 Python 缓存。离线部署前先在目标平台或构建镜像时预热并确认自检通过，不复制 Windows 虚拟环境到 Linux。
 
 | 策略 | 能力 | 可用性判定 |
 |---|---|---|
@@ -132,14 +132,14 @@ Java 统一前缀 `/api/ocr`。使用现有登录凭据和当前用户资源校�
 从主仓库根目录开启三个 PowerShell 终端。当前工作区已安装 Python 环境并预热模型；新环境先执行一次：
 
 ```powershell
-py -3.13 -m venv .\ocr-service\.venv
-.\ocr-service\.venv\Scripts\python.exe -m pip install -r .\ocr-service\requirements.txt
+py -3.13 -m venv .\services\ocr-service\.venv
+.\services\ocr-service\.venv\Scripts\python.exe -m pip install -r .\services\ocr-service\requirements.txt
 ```
 
 终端一：启动推理服务。保持单进程，端口与 Java 一致。
 
 ```powershell
-.\ocr-service\.venv\Scripts\python.exe -m uvicorn app:app --app-dir .\ocr-service --host 127.0.0.1 --port 8765 --no-access-log
+.\services\ocr-service\.venv\Scripts\python.exe -m uvicorn app:app --app-dir .\services\ocr-service --host 127.0.0.1 --port 8765 --no-access-log
 ```
 
 终端二：先在 `backend/.env` 配置自己的 MySQL 地址、账号、密码与现有项目要求的密钥。不要依赖示例数据库地址，不要更换已有数据使用的密钥。确认备份后重启 Java 以加载新代码并让 Flyway 应用 V49。
@@ -160,10 +160,10 @@ npm.cmd run dev
 
 登录 `http://localhost:5173/ocr`，选择 PP-OCRv6 Small、通用文字或手写笔记。双栏书页先转正、裁剪，再将分隔线对准空白，确认识别。跨栏表格请关闭分栏。服务晚于 Java 启动时先刷新状态。选择通用文字后点“重新检测”，将由 Java 生成测试图并实际识别；探测不使用个人图片，不进入业务历史。手写需人工校验。
 
-Ubuntu 可用 `python3.13 -m venv ocr-service/.venv`，将上述解释器换为 `ocr-service/.venv/bin/python`。Docker / 1Panel 示例，先启动已有 Java 容器，替换容器名。镜像构建会下载权重并执行启动自检：
+Ubuntu 可用 `python3.13 -m venv services/ocr-service/.venv`，将上述解释器换为 `services/ocr-service/.venv/bin/python`。整站编排见 [Compose](../deploy/compose.yml)。单独部署时先启动已有 Java 容器，替换容器名。镜像构建会下载权重并执行启动自检：
 
 ```sh
-docker build -t studyflow-ocr:local ./ocr-service
+docker build -t studyflow-ocr:local ./services/ocr-service
 docker run -d --name studyflow-ocr --restart unless-stopped --network container:studyflow-backend studyflow-ocr:local
 docker logs studyflow-ocr
 docker inspect --format '{{.State.Health.Status}}' studyflow-ocr
@@ -213,7 +213,7 @@ Compose 可设置 `network_mode: service:backend`（替换为实际 Java 服务�
 从仓库根目录运行。按本机配置 `JAVA_HOME`、Maven 和 Node；这次 Java 构建使用本机已有离线 Maven 仓库及 settings。浏览器脚本默认查找 `backend/.m2/repository` 内的 H2 2.2.224，其他布局请设置 `H2_JAR` 为绝对文件路径；非默认 Chrome 位置可设置 `CHROME_BIN`。测试图片由脚本临时生成，不依赖业务截图。不要省略 `OCR_PYTHON` 后把替身测试当作本地推理验收。
 
 ```powershell
-Push-Location ocr-service
+Push-Location services/ocr-service
 .\.venv\Scripts\python.exe -m unittest -v test_handwriting test_inference
 Pop-Location
 Push-Location backend
@@ -224,7 +224,7 @@ npm.cmd run typecheck
 node --test
 npm.cmd run build
 $env:JAVA_BIN = Join-Path $env:JAVA_HOME 'bin\java.exe'
-$env:OCR_PYTHON = (Resolve-Path ..\ocr-service\.venv\Scripts\python.exe).Path
+$env:OCR_PYTHON = (Resolve-Path ..\services\ocr-service\.venv\Scripts\python.exe).Path
 node tests/ocr-browser.mjs
 Pop-Location
 ```

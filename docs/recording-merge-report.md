@@ -4,9 +4,9 @@
 
 ## 1. 根目录、基线和结构差异
 
-- 来源：`F:\学习\全国大学生软件创新大赛\studyflow-feat-recording-module\studyflow-feat-recording-module`，只读参考，未在其中安装、构建或编辑。
-- 目标：`F:\学习\全国大学生软件创新大赛\studyflow`。合并前 HEAD `dba2963ebf17e6bd1132fabc65bcd30b96030135`，工作树已有 360 项变化，不能直接用 HEAD 覆盖。未发现项目级 AGENTS.md。
-- 本机合并前检查点：`C:\Users\ROCKYQ~1\AppData\Local\Temp\studyflow-pre-recording-01a2bcbc-97c0-718a-b941-782246bb4ffd.tar`（742 项，21,092,864 字节，排除实际 .env、密钥等）。临时目录可能被系统清理，归档不是数据库和音频备份。
+- 来源：`studyflow-feat-recording-module`，只读参考，未在其中安装、构建或编辑。
+- 目标：StudyFlow 主项目。合并前 HEAD `dba2963ebf17e6bd1132fabc65bcd30b96030135`，工作树已有 360 项变化，不能直接用 HEAD 覆盖。未发现项目级 AGENTS.md。
+- 本机合并前检查点是临时归档（742 项，21,092,864 字节，排除实际 .env、密钥等），不是数据库和音频备份。
 - 两端均为 Java 17、Spring Boot 3.3.5、Vue 3、TypeScript、Pinia、Vite。来源 MyBatis-Plus 3.5.7，目标 3.5.19。目标已有本机录音、聊天音频转写和模型路由，来源增加独立云录音后端及兼容 faster-whisper 的客户端。保留目标模块分层、菜单、权限和组件，不移植来源整套应用。
 
 ## 2. 来源能力盘点

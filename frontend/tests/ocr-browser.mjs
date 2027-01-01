@@ -89,7 +89,7 @@ try {
   const upstream = `http://127.0.0.1:${await listen(fixture)}`;
   const localPort = process.env.OCR_PYTHON ? await freePort() : 0;
   if (localPort) {
-    const worker = launch(process.env.OCR_PYTHON, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', String(localPort)], join(root, 'ocr-service'));
+    const worker = launch(process.env.OCR_PYTHON, ['-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', String(localPort)], join(root, 'services', 'ocr-service'));
     await until(() => {
       if (worker.exitCode != null) throw new Error('RapidOCR exited during startup');
       return fetch(`http://127.0.0.1:${localPort}/health`).then(r => r.json()).then(v => v.selfTest).catch(() => false);

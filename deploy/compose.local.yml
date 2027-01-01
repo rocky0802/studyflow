@@ -1,0 +1,8 @@
+# Only for host-based development. Do not combine with a running full-stack deployment.
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3306:3306"
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"

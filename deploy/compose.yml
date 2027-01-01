@@ -1,0 +1,87 @@
+name: studyflow
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: studyflow
+      MYSQL_USER: studyflow
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u studyflow studyflow -e "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      start_period: 45s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+    volumes:
+      - vectors:/qdrant/storage
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/studyflow?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true
+      DB_USERNAME: studyflow
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MODEL_ENCRYPTION_KEY: ${MODEL_ENCRYPTION_KEY:?Set MODEL_ENCRYPTION_KEY}
+      MAIL_CREDENTIAL_ENCRYPTION_KEY: ${MAIL_CREDENTIAL_ENCRYPTION_KEY:?Set MAIL_CREDENTIAL_ENCRYPTION_KEY}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+      OCR_PORT: "8765"
+      FRONTEND_URL: ${SITE_URL:?Set SITE_URL}
+      APP_PUBLIC_BASE_URL: ${SITE_URL:?Set SITE_URL}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      AI_ALLOWED_ORIGINS: ${AI_ALLOWED_ORIGINS:?Set AI_ALLOWED_ORIGINS}
+      AI_IMAGE_DOWNLOAD_ORIGINS: ${AI_IMAGE_DOWNLOAD_ORIGINS:-}
+      BOT_ALLOWED_ENDPOINTS: ${BOT_ALLOWED_ENDPOINTS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - app_data:/app/data
+      - app_logs:/app/logs
+
+  ocr:
+    build: ../services/ocr-service
+    restart: unless-stopped
+    # LocalOcrClient deliberately uses loopback. Never publish the inference port.
+    network_mode: service:backend
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+
+  frontend:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+
+volumes:
+  mysql_data:
+  vectors:
+  app_data:
+  app_logs:

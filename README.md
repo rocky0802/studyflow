@@ -1,602 +1,260 @@
-# StudyFlow
+<p align="center">
+  <img src="docs/images/studyflow.svg" width="88" alt="StudyFlow Logo" />
+</p>
 
-[OCR 集成、Windows 启动与部署](docs/ocr-integration.md) | [OCR 迁移对照、实测结果与发布限制](docs/OCR-INTEGRATION-REPORT.md)
+<h1 align="center">StudyFlow · 学流</h1>
+<p align="center"><strong>AI 驱动的个人学习生产力平台</strong></p>
+<p align="center">采集学习资料，理解知识，规划学习，让每一次投入都有迹可循。</p>
+<p align="center">
+  <a href="https://github.com/rocky0802/studyflow"><img src="https://img.shields.io/github/stars/rocky0802/studyflow?style=flat" alt="GitHub Stars" /></a>
+  <a href="https://github.com/rocky0802/studyflow/issues"><img src="https://img.shields.io/github/issues/rocky0802/studyflow?style=flat" alt="GitHub Issues" /></a>
+</p>
+<p align="center">
+  <a href="#快速开始">快速开始</a> · <a href="#docker-部署推荐">Docker 部署</a> · <a href="#windows-本地部署">Windows 本地部署</a> · <a href="#初次使用">初次使用</a> · <a href="#常见问题">常见问题</a>
+</p>
 
-StudyFlow（学流）是一套面向高校学生与科研人员的学习工作台。系统将 AI 对话、个人知识库、学习笔记、OCR、智能录音、QQ Bot、定时任务和个人学习档案组织在同一个模块化单体应用中。
+StudyFlow 将资料采集、AI 辅导、知识整理、学习计划、任务执行和进度反馈集中在一个个人学习空间中。你可以把课堂录音和图片变为可编辑资料，将资料整理为笔记与知识库，再结合学习目标安排任务、追踪进展。
 
-项目采用前后端分离部署。前端由 Vue 3 + TypeScript + Vite 提供，后端由 Spring Boot 提供 REST、SSE 和持久化业务能力，MySQL 负责业务数据，Flyway 负责数据库版本演进。
+## 项目展示
 
-## 1. 版本矩阵
+![OCR 学习资料识别工作台](docs/images/ocr.png)
 
-| 组件 | 版本或要求 |
+OCR 工作台实际界面：图片分栏、识别结果校对，以及保存笔记、加入知识库和生成学习任务草稿。图中为合成文字样本，不代表真实手写识别准确率。
+
+## 核心功能
+
+| 功能 | 可以做什么 |
 | --- | --- |
-| Java | 17 及以上，当前 Maven 编译目标为 Java 17 |
-| Spring Boot | 3.3.5 |
-| Spring MVC | 随 Spring Boot 3.3.5 |
-| Maven | 3.9+ |
-| MySQL | 8.0+，已按 MySQL 8.4 迁移语法验证 |
-| Flyway | 10.x，由 Maven 依赖管理 |
-| MyBatis-Plus | 3.x，后端新模块和改造模块的企业级持久层标准 |
-| Node.js | 20 LTS 或更高版本 |
-| npm | 10+ |
-| Vue | 3.5.x |
-| TypeScript | 5.8.x |
-| Vite | 7.x |
-| Pinia | 4.x |
-| 浏览器 | Chrome、Edge、Firefox 的当前稳定版本 |
+| 学习工作台 | 查看待办事项、学习建议、任务进度和学习统计。 |
+| 学习任务 | 手动安排任务，借助 AI 生成学习计划草稿，确认后创建任务。 |
+| AI 智能对话 | 学习辅导、知识问答，并结合已选学习资料进行讨论。 |
+| 个人知识库 | 上传与整理资料、检索内容；配置模型后进行知识库问答。 |
+| 智能录音 | 课堂录音、音频上传，配置语音模型后转写，借助 AI 整理内容。 |
+| OCR 智能识别 | 本地提取中英文图片文字、尝试识别手写笔记；公式、表格等专项模式需另配支持的视觉模型。 |
+| 学习笔记 | 记录、分类、搜索和管理学习成果，保留编辑历史。 |
+| 自动化助手 | 定时任务、学习提醒，以及配置后的 QQ Bot 连接与通知。 |
+| 消息与通信 | 查看站内通知，连接个人邮箱进行邮件收发。 |
+| 个性化学习 | 管理学习档案、学习偏好和个人模型配置。 |
 
-后端工程当前使用 `backend/pom.xml` 中声明的 Java 17 目标版本。服务器可以安装 Java 21，但建议在 CI 和生产环境固定同一 JDK 主版本，减少 JDBC、TLS 和字体渲染差异。
+AI、语音转写、邮件和机器人功能取决于所配置服务的能力、授权及额度。本地 OCR 无需模型 API Key；手写识别仍需人工校对。外部服务接入不代表所有供应商、模型和使用场景均已通过验收。
 
-## 2. 仓库结构
+## 快速开始
+
+1. 安装 Git、Docker Engine 或 Docker Desktop，以及 Docker Compose v2.24+。Windows 使用 Linux 容器模式；首次构建需要联网下载依赖及 OCR 模型。
+2. 克隆项目：
+
+   ```bash
+   git clone https://github.com/rocky0802/studyflow.git
+   cd studyflow
+   ```
+
+3. 按下方说明生成配置并启动全部服务。
+4. 打开 <http://127.0.0.1:8088>，注册账号并登录。
+5. 进入「模型服务」添加供应商和模型，设置默认聊天模型，再按需启用知识库问答、录音转写等功能。
+
+## Docker 部署（推荐）
+
+Compose 包含前端、后端、MySQL、Qdrant 和本地 OCR，无需在宿主机另装 Java、Node.js 或 Python。配置文件位于 [deploy/compose.yml](deploy/compose.yml)。
+
+> 部署验证范围：已通过 Compose 配置校验，完整镜像构建与目标主机冷启动尚未完成验收。正式上线前请先在测试环境验证。
+
+### 1. 生成配置
+
+在仓库根目录执行，以下两种方式任选其一。
+
+Linux / macOS：
+
+```bash
+bash scripts/init-deploy.sh
+```
+
+Windows PowerShell：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\init-deploy.ps1
+```
+
+脚本从 [配置模板](deploy/.env.example) 创建 `deploy/.env`，生成独立随机密码和加密密钥，不会覆盖已有配置。仅首次安装执行。限制该文件的读取权限并安全备份，后续更新必须保留原值。
+
+按实际情况编辑 `deploy/.env`：
+
+- `WEB_PORT`：本机入口端口，默认 `8088`。
+- `SITE_URL`：浏览器实际使用的完整站点地址，默认 `http://127.0.0.1:8088`；使用域名时改为 `https://studyflow.example.com`，不要添加路径或末尾斜杠。
+- `AI_ALLOWED_ORIGINS`：允许访问的模型供应商来源。使用自定义供应商时添加精确来源，例如 `https://models.example.com`，不要填写 `/v1` 等 API 路径。
+- `SMTP_*`：可选的系统邮件发送配置，供账号邮件验证等功能使用。个人邮件收发在登录后单独配置邮箱。
+
+### 2. 启动服务
+
+以下命令均从仓库根目录执行：
+
+```bash
+docker compose --env-file deploy/.env -f deploy/compose.yml config --quiet
+docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build --wait --wait-timeout 300
+docker compose --env-file deploy/.env -f deploy/compose.yml ps
+docker compose --env-file deploy/.env -f deploy/compose.yml logs --tail=100 backend ocr
+```
+
+初次构建 OCR 镜像需要下载模型，耗时取决于网络；构建失败时先检查镜像仓库和模型下载网络。全部服务就绪后访问 <http://127.0.0.1:8088>。改变端口后应同步调整 `SITE_URL`。
+
+默认仅向宿主机回环地址开放网页端口；数据库、向量库、后端和 OCR 不向公网发布。不要将 OCR 推理端口直接暴露给浏览器或公网。
+
+### 3. 数据与备份
+
+数据由 Docker 命名卷持久化：`mysql_data` 保存账号及业务数据，`vectors` 保存知识库向量，`app_data` 保存上传资料、录音和附件，`app_logs` 保存日志。默认项目名为 `studyflow`，实际卷名带有该前缀。
+
+备份时同时保存数据库、`app_data`、`vectors` 和原 `deploy/.env`。推荐在维护窗口停止应用写入，再对数据库做逻辑备份、对数据卷做一致性备份，并在独立环境演练恢复。仅备份数据库不足以恢复附件；丢失或重新生成加密密钥会导致已保存的凭证无法读取。不要把备份提交到 GitHub。
+
+### 4. 停止与更新
+
+停止服务并保留数据：
+
+```bash
+docker compose --env-file deploy/.env -f deploy/compose.yml down
+```
+
+更新前先备份数据及配置，确认工作区没有需要保留的未提交修改，再执行：
+
+```bash
+git pull --ff-only
+docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build --wait --wait-timeout 300
+docker compose --env-file deploy/.env -f deploy/compose.yml ps
+```
+
+**不要执行 `down -v`，也不要重新运行初始化来替换已有密钥。** 数据库会在后端启动时自动迁移；出现升级失败时保留日志并检查备份，不要清空数据库或直接回退旧镜像。
+
+## Windows 本地部署
+
+适合需要本地开发或调试的用户。准备 PowerShell、Git、JDK 17+（建议 21）、Maven 3.9+、Node.js 22.12+ / npm 10+。使用本地 OCR 还需 Python 3.13；MySQL 8.0+ 和 Qdrant 可通过 Docker 启动。
+
+以下命令从仓库根目录执行。先按 Docker 部署说明生成 `deploy/.env`；已经存在时不要重新生成。
+
+### 1. 启动基础服务
+
+```powershell
+docker compose --env-file deploy/.env -f deploy/compose.yml -f deploy/compose.local.yml up -d --wait mysql qdrant
+```
+
+[本地覆盖配置](deploy/compose.local.yml) 仅向 `127.0.0.1` 开放 MySQL `3306` 和 Qdrant `6333`。不要与已运行的整站部署混用，也不要同时启动占用相同端口的数据库。
+
+若使用已有 MySQL，请先创建专用数据库与用户，数据库使用 `utf8mb4` / `utf8mb4_unicode_ci`，并为用户授予该库的迁移及读写权限。不要为安装项目而删除已有数据库。
+
+### 2. 配置应用
+
+```powershell
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+if (!(Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
+```
+
+编辑 `backend/.env`，使用基础服务时保持模板中的本机地址及 `DB_USERNAME=studyflow`。将 `deploy/.env` 中的 `DB_PASSWORD`、`MODEL_ENCRYPTION_KEY`、`MAIL_CREDENTIAL_ENCRYPTION_KEY`、`QDRANT_API_KEY` 原值复制到对应字段。`QDRANT_URL` 为 `http://127.0.0.1:6333`。
+
+将 `FRONTEND_URL` 和 `APP_ALLOWED_ORIGINS` 都设为 `http://127.0.0.1:5173`，统一使用这一地址访问。若使用自己安装的数据库或向量库，则填写实际连接参数；不要使用空密码或将真实配置提交到 Git。
+
+### 3. 安装并启动
+
+安装前端依赖：
+
+```powershell
+Push-Location frontend
+npm ci
+Pop-Location
+```
+
+在另一个 PowerShell 终端启动本地 OCR，并保持终端运行：
+
+```powershell
+py -3.13 -m venv services/ocr-service/.venv
+.\services\ocr-service\.venv\Scripts\python.exe -m pip install -r services/ocr-service/requirements.txt
+.\services\ocr-service\.venv\Scripts\python.exe -m uvicorn app:app --app-dir services/ocr-service --host 127.0.0.1 --port 8765 --no-access-log
+```
+
+前两行仅首次安装或依赖更新时执行。首次启动会联网下载模型并自检；以后复用虚拟环境。保持单进程运行，不添加多个 worker。可访问 <http://127.0.0.1:8765/health> 检查就绪状态。更换端口时同步修改后端 `OCR_PORT`；不使用本地 OCR 时可跳过启动并设为 `0`。
+
+使用已有一键脚本构建后端并启动前后端：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-start.ps1
+```
+
+打开 <http://127.0.0.1:5173>。脚本在后台运行前后端，日志位于 `backend/target/dev-services/`。若 Maven 不在 PATH，可传入 `-Maven` 指定 `mvn.cmd`。少数 Windows JDK 遇到回环连接错误时，可尝试更新 JDK，或使用脚本的 `-Nio2` 参数。
+
+检查及停止前后端：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-check.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev-stop.ps1
+```
+
+OCR 在自己的终端按 `Ctrl+C` 停止。停止基础服务可使用上面的本地 Compose 命令，将 `up -d --wait mysql qdrant` 换成 `stop mysql qdrant`。
+
+## Linux 服务器部署
+
+Ubuntu 等 Linux 服务器推荐沿用上方 Docker Compose 步骤：安装 Git、Docker Engine、Compose v2.24+ 和 OpenSSL，克隆仓库，运行 `bash scripts/init-deploy.sh`，编辑配置后启动。无需另行安装应用运行时。
+
+域名访问建议使用宿主机上的 Nginx 或 1Panel：
+
+1. 将域名解析到自己的服务器，配置站点反向代理到 `http://127.0.0.1:8088`，端口与 `WEB_PORT` 保持一致。
+2. 申请并启用 HTTPS 证书，将 `SITE_URL` 改为实际 HTTPS 域名，再运行 Compose 启动命令应用配置。
+3. 代理需保留原始 Host、设置 `X-Forwarded-Proto`，关闭流式响应缓冲，读取超时建议至少 600 秒，上传限制按需设为 100 MB。
+4. 仅开放网关需要的 80/443 端口，保留默认回环绑定，不直接开放 MySQL、Qdrant 或 OCR。
+
+反向代理若放在其他容器中，`127.0.0.1` 不代表宿主机；需另行配置受限的共享网络和上游，不能直接照搬宿主机地址。数据持久化、更新和停止方式与 Docker 部署章节一致。公网访问应使用 HTTPS，录音等浏览器权限也依赖安全连接。
+
+## 初次使用
+
+1. 在注册页填写用户名、邮箱和密码，创建自己的账号后登录；没有预置的通用管理员密码。
+2. 打开「模型服务」，添加你有权使用的供应商，填写 API 地址及 API Key。
+3. 导入或手动添加实际可用的模型，确认协议与能力，执行模型测试并设置默认聊天模型。
+4. 按需要配置 Embedding 模型用于知识库向量检索，配置语音转写模型用于录音；OCR 公式、表格等专项识别需要支持对应能力的视觉模型。Rerank 可按需配置。
+5. 完善个人学习档案和学习偏好，上传资料，创建笔记与任务。
+
+模型测试及 AI 操作可能产生供应商费用。知识库问答需要可用的检索与聊天配置，向量检索还需 Qdrant；本地 OCR 的通用文字模式不依赖远程模型。QQ Bot 需要相应平台账号、凭证和权限；邮件收发需要个人邮箱的 IMAP/SMTP 授权，不能仅配置系统发信服务。
+
+## 常见问题
+
+**无法启动项目怎么办？** 先检查必要端口是否被占用，再查看 `docker compose --env-file deploy/.env -f deploy/compose.yml ps` 及对应服务日志。本地部署可运行 `scripts/dev-check.ps1`，重点检查数据库连接、运行环境和未填写的配置。
+
+**无法连接 AI 模型怎么办？** 核对 API 地址、协议、实际模型 ID、Key 权限及额度；自定义供应商还需加入管理员的 `AI_ALLOWED_ORIGINS`。容器中的 `localhost` 指容器自身，不是宿主机模型服务。
+
+**知识库无法正常使用怎么办？** 先查看资料处理状态；上传和解析不代表向量索引已就绪。向量检索需要 Qdrant 与 Embedding 模型，问答还需要聊天模型。修改配置后对失败资料重试。
+
+**OCR 无法识别怎么办？** 查看 `ocr` 服务日志或本地 `/health`，确认首次模型下载和启动自检成功。图片需清晰、方向正确；公式和表格结构不能仅依赖本地通用文字引擎。手写结果请人工校对。
+
+**浏览器无法录音怎么办？** 使用 HTTPS 或本机 `localhost` / `127.0.0.1`，允许麦克风权限，检查系统输入设备及其他程序是否占用麦克风。
+
+**如何修改访问端口？** Docker 修改 `deploy/.env` 的 `WEB_PORT` 和 `SITE_URL` 后重新运行启动命令。本地脚本支持 `-FrontendPort` / `-BackendPort`，需先停止原进程再启动。
+
+**如何更新项目？** 先备份数据与配置，再按「停止与更新」执行。保持原加密密钥不变，不删除数据卷，不修改已执行的数据库迁移。
+
+**如何备份学习数据？** 同时备份数据库、上传附件与录音、知识库向量和配置密钥，定期验证恢复；仅导出笔记不能替代整站备份。
+
+## 项目目录
 
 ```text
 studyflow/
-├─ backend/
-│  ├─ src/main/java/com/studyflow/
-│  │  ├─ auth/                 认证、会话和用户 ID 分配
-│  │  ├─ chat/                 AI 对话、消息分支和 SSE
-│  │  ├─ model/                AI 服务商、模型配置和客户端适配器
-│  │  ├─ notes/                学习笔记、文件夹、标签、版本和导出
-│  │  ├─ tasks/                定时任务、执行日志和调度轮询
-│  │  ├─ bot/                  QQ Bot 与 OneBot 运行时
-│  │  ├─ location/             浏览器坐标逆地理编码与用户城市设置
-│  │  ├─ weather/              账户城市天气查询与缓存
-│  │  ├─ user/                 个人资料、头像、学习档案和数据管理
-│  │  ├─ common/               统一响应、异常和当前用户解析
-│  │  └─ config/               AI、CORS 和线程池配置
-│  ├─ src/main/resources/db/migration/  Flyway 增量迁移脚本
-│  ├─ .env.example             后端环境变量模板
-│  └─ pom.xml
-├─ frontend/
-│  ├─ src/modules/             按业务领域划分的 Vue 模块
-│  ├─ src/shared/              共享 API 客户端、组件和样式
-│  ├─ .env.example             前端环境变量模板
-│  ├─ package.json
-│  └─ vite.config.ts
-└─ docs/                       项目级接口和设计文档
+├── frontend/                 # 前端应用
+├── backend/                  # Java 后端应用
+├── services/
+│   └── ocr-service/          # 独立 Python OCR 推理服务
+├── deploy/                   # Compose 与部署配置
+├── scripts/                  # 初始化、启动及检查脚本
+├── docs/                     # 项目资源与内部文档
+├── .gitignore
+└── README.md
 ```
 
-### 定时任务与对话工具
+## Contributors
 
-Flyway V21 为定时任务增加计划次数、领取标识和重试进度，从执行日志回填计划次数，不计手动触发与重试。预览使用已认证的 `POST /api/tasks/schedule/preview`，不需要任务名称。`startAt/endAt` 为任务时区的本地日期，结束日包含全天；`runTime` 为 `HH:mm`。新任务采用账号时区（默认 `Asia/Shanghai`），更改账号偏好不会重排已有任务。下一次执行以 `Instant` 写入原有 `TIMESTAMP(3)`，API 返回 UTC 时间，页面按任务时区转换一次。请确保 MySQL 会话时区与 JDBC 的 `connectionTimeZone` 一致。一次性任务只设置日期、时间和时区，完成或重试耗尽后不再调度。丢失的执行领取超过 65 分钟后标为失败，需人工检查，不自动重放。
+感谢项目贡献者的参与与付出。
 
-Flyway V22 增加对话生成标识、开始时间、网络来源及按用户隔离的工具配置。离开页面仅断开订阅，恢复时读取会话任务快照。模型服务的“推理”能力需要按供应商支持情况勾选具体强度；不配置时不发送强度参数。
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/rocky0802"><img src="https://github.com/rocky0802.png?size=80" width="64" alt="rocky0802" /><br />rocky0802</a></td>
+    <td align="center"><a href="https://github.com/cc20040820"><img src="https://github.com/cc20040820.png?size=80" width="64" alt="cc20040820" /><br />cc20040820</a></td>
+  </tr>
+</table>
 
-进入「系统设置 → 模型偏好 → 对话工具」选择提示词优化文本模型，或留空使用当前/默认聊天模型。联网搜索支持 Tavily 和 SearXNG；Tavily 密钥使用现有 `MODEL_ENCRYPTION_KEY` 加密保存（32 字节随机密钥的 Base64，不要替换已有主密钥）。SearXNG 通常无需密钥，但实例需开放 JSON 搜索格式。管理员可通过 `TAVILY_BASE_URL`、`SEARXNG_BASE_URL` 和精确来源白名单 `SEARCH_ALLOWED_ORIGINS` 配置默认端点；用户自定义端点须为 HTTPS 或本机 localhost，并通过来源策略校验。测试已保存配置会实际查询一次，可能消耗服务额度。搜索和优化均由用户主动触发。部署需应用 Flyway V24；详见 `backend/docs/ai-chat-api.md`。
+[查看全部贡献者](https://github.com/rocky0802/studyflow/graphs/contributors)
 
-### AI 对话头像与图片创作
+## 许可证
 
-对话头像使用 `frontend/public/images/studyflow-ai-avatar.png`。替换同名 PNG 即可；改用 SVG 或 WebP 时，将图片放在同一目录，并在 `frontend/src/shared/config/branding.ts` 修改 `aiAvatar` 的文件名。生产环境请重新构建并部署前端。加载失败时显示机器人图标。
-
-后端启动时通过 Flyway V20 增加用户的默认图片模型偏好。进入「模型服务」编辑模型，按渠道实际支持的协议和参数配置，可单独勾选「设为默认图片模型」。对话框点击「图片创作」切换模式，添加参考图后按编辑协议发送。点击「继续编辑」「作为参考图」或复用参数只准备草稿，点击发送才会请求模型。
-
-## 3. 系统架构
-
-```text
-Browser
-  │  http://localhost:5173
-  │  /api proxy
-  ▼
-Vite Dev Server / Static Web Server
-  │  http://localhost:8080
-  ▼
-Spring Boot Application
-  ├─ REST Controllers
-  ├─ Service interfaces
-  ├─ ServiceImpl business implementations
-  ├─ MyBatis-Plus Mapper and Entity
-  ├─ AI HTTP adapters and SSE
-  ├─ Scheduled task poller
-  └─ Flyway migration runner
-  │
-  ▼
-MySQL 8
-```
-
-后端新增业务和现有业务改造必须遵循 `Controller → Service → ServiceImpl → Mapper(MyBatis-Plus)` 企业级三层分层标准。Controller 只处理路由、参数校验、认证身份和响应转换，Service 定义业务接口，ServiceImpl 负责事务、领域规则和跨模块调用，Mapper 只负责数据访问。历史模块中的 JDBC 实现属于兼容代码，不能作为新模块的开发模板。新模块引入 MyBatis-Plus 3.x 后，应优先使用 `BaseMapper`、`LambdaQueryWrapper`、`LambdaUpdateWrapper`、`Page` 和 `IPage`，复杂查询再使用 XML。
-
-## 4. 后端企业级分层标准
-
-### 4.1 强制调用链
-
-```text
-Controller
-  -> Service interface
-  -> ServiceImpl
-  -> Mapper / MyBatis-Plus
-  -> MySQL
-```
-
-每个可独立演进的业务模块至少包含以下包：
-
-```text
-com.studyflow.<module>
-├─ controller/       REST 路由、参数校验、统一响应
-├─ service/          业务接口
-├─ service/impl/     事务和业务规则实现
-├─ mapper/           MyBatis-Plus Mapper
-├─ entity/           数据库实体
-├─ dto/              请求对象
-├─ vo/               返回对象
-├─ enums/            业务枚举
-└─ converter/        DTO、Entity、VO 转换
-```
-
-### 4.2 分层边界
-
-- Controller 禁止直接调用 Mapper、拼接 SQL、开启事务或返回 Entity。
-- Service 接口表达业务能力，例如 `createNote`、`pageNotes`、`restoreNote`。
-- ServiceImpl 负责权限归属校验、事务边界、幂等性、对象转换和跨模块服务调用。
-- Mapper 只负责持久化查询，不实现业务流程，不在循环中产生 N+1 查询。
-- DTO 只接收客户端输入，VO 只返回前端所需字段，Entity 不直接暴露给 API。
-- 所有数据库写操作使用事务，长时间 AI 网络请求不得持有数据库事务。
-- 用户身份只能从 `CurrentUser` 或现有认证上下文获取，禁止信任前端传入的 `user_id`。
-- 新增数据库结构必须使用 Flyway 迁移，禁止修改既有迁移文件和删除业务数据。
-
-### 4.3 持久层规范
-
-新模块必须使用 MyBatis-Plus 3.x，并按以下规则实现：
-
-```java
-public interface NoteMapper extends BaseMapper<NoteEntity> {
-}
-```
-
-普通 CRUD 使用 MyBatis-Plus 内置能力，条件查询使用 Lambda Wrapper，分页使用 `Page`/`IPage`。复杂关联查询使用参数化 XML，禁止字符串拼接 SQL。涉及乐观锁、逻辑删除、自动填充和审计字段时，优先复用项目统一配置。
-
-### 4.4 兼容策略
-
-当前仓库仍包含早期 JDBC 模块。改造旧模块时应保持 API 和数据库兼容，逐步将业务迁移到上述分层，不得在同一个新功能中混用 Controller 直连 JDBC、Service 直连 SQL 和 MyBatis-Plus 多套入口。
-
-## 5. 环境准备
-
-安装并确认版本：
-
-```powershell
-java -version
-mvn -version
-node --version
-npm --version
-mysql --version
-```
-
-创建数据库。字符集必须使用 `utf8mb4`：
-
-```sql
-CREATE DATABASE studyflow
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-```
-
-数据库用户需要连接、建表、修改表结构和创建索引的权限。生产环境建议为 StudyFlow 建立专用数据库用户，不使用 MySQL root 账号运行应用。
-
-## 6. 后端配置
-
-复制配置模板：
-
-```powershell
-cd backend
-Copy-Item .env.example .env
-```
-
-编辑 `backend/.env`：
-
-```dotenv
-DB_URL=jdbc:mysql://127.0.0.1:3306/studyflow?useUnicode=true&characterEncoding=utf8&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true
-DB_USERNAME=studyflow
-DB_PASSWORD=replace-with-a-secret
-DB_DRIVER=com.mysql.cj.jdbc.Driver
-FRONTEND_URL=http://localhost:5173
-MODEL_ENCRYPTION_KEY=<base64-of-32-random-bytes>
-BOT_ALLOWED_ENDPOINTS=
-MAP_GEOCODING_PROVIDER=amap
-AMAP_WEB_SERVICE_KEY=<your-amap-web-service-key>
-MAPBOX_ACCESS_TOKEN=
-```
-
-`MODEL_ENCRYPTION_KEY` 用于加密 AI 服务商密钥和个人高德 Key。首次生成后必须长期复用，不能在每次启动时重新生成，否则数据库中已有的密钥将无法解密。PowerShell 生成示例：
-
-```powershell
-[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-```
-
-可选配置：
-
-| 变量 | 默认值 | 用途 |
-| --- | --- | --- |
-| `DB_URL` | `jdbc:mysql://192.168.1.211:3306/studyflow?...` | MySQL JDBC 地址 |
-| `DB_USERNAME` | `root` | 数据库用户 |
-| `DB_PASSWORD` | 空 | 数据库密码 |
-| `FRONTEND_URL` | `http://localhost:5173` | CORS 允许的前端来源 |
-| `PROFILE_STORAGE_DIRECTORY` | `./data` | 头像和用户导出文件目录 |
-| `AVATAR_DIRECTORY` | `./data/avatars` | 头像文件目录 |
-| `MODEL_ENCRYPTION_KEY` | 空 | 服务端加密主密钥，保存个人高德 Key 时复用 |
-| `BOT_ALLOWED_ENDPOINTS` | 空 | OneBot 地址白名单 |
-| `SMTP_HOST` | 空 | 邮箱验证 SMTP 主机 |
-| `SMTP_PORT` | `587` | SMTP 端口 |
-| `SMTP_USERNAME` | 空 | SMTP 用户名 |
-| `SMTP_PASSWORD` | 空 | SMTP 密码 |
-| `SMTP_FROM` | 空 | 发件人地址 |
-| `MAP_GEOCODING_PROVIDER` | `amap` | 逆地理服务：`amap`（国内优先）或 `mapbox`（海外优先） |
-| `AMAP_WEB_SERVICE_KEY` | 空 | 可选系统默认高德 Web 服务 Key，使用个人 Key 时无需填写 |
-| `MAPBOX_ACCESS_TOKEN` | 空 | Mapbox Access Token，仅后端使用 |
-| `AMAP_BASE_URL` / `MAPBOX_BASE_URL` | 官方地址 | 可选服务地址覆盖，供代理或集成测试使用 |
-| `GEOCODING_CONNECT_TIMEOUT` / `GEOCODING_READ_TIMEOUT` | `3s` / `6s` | 地图服务连接与读取超时 |
-| `GEOCODING_RATE_LIMIT` | `60` | 每个后端进程每分钟允许的地图请求数 |
-| `GEOCODING_CACHE_MINUTES` | `30` | 逆地理结果缓存时长（分钟） |
-| `GEOCODING_RETRY_AFTER_SECONDS` | `30` | 地图限流提示中的建议重试时间 |
-| `WEATHER_CONNECT_TIMEOUT` / `WEATHER_READ_TIMEOUT` | `3s` / `6s` | 天气服务连接与读取超时 |
-| `WEATHER_RATE_LIMIT` | `60` | 每个后端进程每分钟允许的天气请求数 |
-| `WEATHER_CACHE_MINUTES` | `20` | 天气结果缓存时长（分钟） |
-| `WEATHER_RETRY_AFTER_SECONDS` | `30` | 天气限流提示中的建议重试时间 |
-
-天气服务默认使用 Open-Meteo，无需 API Key。`WEATHER_API_BASE_URL` 与 `WEATHER_GEOCODING_BASE_URL` 可覆盖默认官方地址，仅建议用于代理或集成测试。不要把任何地图 Key 写入 `frontend/.env*` 或 `VITE_*` 变量。
-
-### 6.1 地图服务配置
-
-个人配置：登录后进入「系统设置 → 通用设置 → 城市与天气」，填写高德 **Web 服务** Key，点击「保存 Key」。保存仅校验格式并加密入库，不会申请定位权限。点击「使用定位」才会调用高德。替换即时生效，移除后恢复系统默认，原城市不变。需 HTTPS 或本机 localhost；服务端需具备已有的 `MODEL_ENCRYPTION_KEY`，不必单独配置系统地图 Key。
-
-可选系统默认配置（无个人 Key 的账户使用）：
-
-1. 在高德开放平台创建“Web 服务”类型的 Key，并确认其服务权限包含坐标转换和逆地理编码；设置 `MAP_GEOCODING_PROVIDER=amap` 和 `AMAP_WEB_SERVICE_KEY`。
-2. 海外部署可以选择 `MAP_GEOCODING_PROVIDER=mapbox` 和 `MAPBOX_ACCESS_TOKEN`。账户城市需要存储，因此使用 v6 `/search/geocode/v6/reverse` 和 `permanent=true`，请先确认账号已开通 Permanent Geocoding 并核对计费。两种服务二选一，不会把坐标自动转发给第二家。
-3. 普通浏览器定位提供 WGS84 坐标。高德模式先调用官方坐标转换接口 `/v3/assistant/coordinate/convert`（`coordsys=gps`），再调用 `/v3/geocode/regeo`；只有转换接口未返回有效坐标时才使用本地 WGS84 转 GCJ-02 兜底。
-4. 未配置所选服务的凭证时，定位接口会返回 `MAP_NOT_CONFIGURED`，前端提示“地图服务尚未配置”。不会将城市回退为北京、杭州或其他默认城市。
-5. 修改 `backend/.env` 或后端环境变量后重启 Spring Boot。开发使用 `http://localhost:5173`，部署使用 HTTPS 并将 `FRONTEND_URL` 设置为实际前端源（含协议及非默认端口），优先同源代理 `/api`。请勿在反向代理或 HTTP 调试日志中记录定位请求体、地图请求 URL 或密钥。
-
-接口参考：[高德坐标转换](https://lbs.amap.com/api/webservice/guide/api/convert)、[高德逆地理编码](https://lbs.amap.com/api/webservice/guide/api/georegeo)、[Mapbox Geocoding](https://docs.mapbox.com/api/search/geocoding/)、[Open-Meteo 城市检索](https://open-meteo.com/en/docs/geocoding-api) 和 [天气预报](https://open-meteo.com/en/docs)。
-
-系统凭证从后端环境变量读取；个人高德 Key 按当前用户 ID 加密绑定，读取接口只返回配置状态，设置导出不包含 Key。不要记录密钥或请求体。
-
-不要提交 `backend/.env`、真实数据库密码、JWT、API Key、机器人 Token 或生产导出文件。
-
-注意：当前本机 `backend/.env` 曾经包含数据库密码，IntelliJ 工作区配置也曾保存过同一密码。项目已清空工作区配置中的密码并加入根目录 `.gitignore`，但该密码已经在本地配置和终端排查中暴露，建议立即修改数据库密码，并同步更新 `backend/.env`。后续只把 `.env.example` 上传到 GitHub。
-
-## 7. 数据库迁移
-
-应用启动时由 Flyway 自动扫描 `backend/src/main/resources/db/migration/`，按版本顺序执行迁移：
-
-| 版本 | 内容 |
-| --- | --- |
-| `V1` | 用户、Token、AI 服务商、AI 模型、聊天会话和消息 |
-| `V2` | 用户统一身份、个人资料、学习档案、偏好和绑定 |
-| `V3` | 安全审计、邮箱挑战、数据导出和注销请求 |
-| `V4` | QQ Bot、连接配置、能力、消息和日志 |
-| `V5` | 定时任务、执行日志、任务模板和站内通知 |
-| `V6` | 学习笔记、文件夹、标签、标签关联和历史版本 |
-| `V7` | 工作区已有 QQ 官方机器人迁移（非本次定位改造） |
-| `V8` | 工作区已有 QQ Bot 运行时配置迁移（非本次定位改造） |
-| `V9` | 工作区已有 QQ Bot 回调签名迁移（非本次定位改造） |
-| `V10` | 用户偏好表增加城市级位置字段：`country_code`、`province`、`city`、`city_code`、`location_source`、`location_updated_at`；复用已有 `timezone` |
-| `V11` | 同一偏好表增加 `country`，保留国家显示名称 |
-| `V12` | 同一偏好表增加可空的 `encrypted_amap_key`，存储个人高德 Key 密文 |
-
-`V10__user_city_location_settings.sql` 是增量迁移，不会重建 `studyflow_users`，也不会保存精确经纬度、街道地址或定位轨迹。定位和手动城市设置均按当前认证用户的随机 9 位用户 ID 写入现有 `studyflow_user_preferences` 行；用户之间互不影响。
-
-配置中明确关闭了 `schema.sql` 自动初始化：
-
-```yaml
-spring:
-  sql:
-    init:
-      mode: never
-```
-
-这意味着应用不会在启动时重建业务表，也不会删除已有数据。生产升级前应先备份数据库，并确认 Flyway history 表状态：
-
-```sql
-SELECT installed_rank, version, description, success
-FROM flyway_schema_history
-ORDER BY installed_rank;
-```
-
-## 8. 启动后端
-
-前端固定使用 `http://localhost:5173`。后端默认监听 `8080`，仅作为 API 服务，不替代前端端口：
-
-```powershell
-cd backend
-mvn spring-boot:run
-```
-
-IntelliJ IDEA 配置：
-
-1. 打开 `backend` 目录作为后端工作目录。
-2. 运行 `com.studyflow.StudyflowApplication`。
-3. Working directory 设置为 `backend`，确保自动加载 `backend/.env`。
-4. 运行配置不需要另行填写数据库密码。
-
-后端启动日志应包含 Flyway migration、Hikari 数据源和 Tomcat 启动信息。数据库不可达时，应用会在 Flyway 初始化阶段失败，这是数据库连接问题，不是前端代理问题。
-
-## 9. 启动前端
-
-前端开发服务器严格使用 `5173`，配置了 `strictPort`。如果 `5173` 已被占用，命令会直接失败，不会自动切换到其他端口。
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-访问：
-
-```text
-http://localhost:5173
-```
-
-前端 `/api` 请求通过 Vite 代理转发到 `http://localhost:8080`，保留 `/api` 前缀。不要添加 rewrite，不要将前端改到其他端口。
-
-前端环境变量位于 `frontend/.env.local` 或 `frontend/.env`。建议内容：
-
-```dotenv
-VITE_API_BASE_URL=/api
-VITE_BACKEND_URL=http://localhost:8080
-VITE_AI_MODE=api
-VITE_TASKS_MODE=api
-VITE_PROFILE_MODE=api
-```
-
-## 10. 生产构建与部署
-
-### 9.1 构建后端
-
-```powershell
-cd backend
-mvn clean package -DskipTests
-java -jar target/studyflow-backend-0.0.1-SNAPSHOT.jar
-```
-
-生产环境建议通过系统服务、容器编排或进程管理器托管 Java 进程，并设置：
-
-- 独立的数据库账号和最小权限
-- 受限的文件目录权限
-- 统一的时区和 UTF-8 编码
-- 日志滚动和磁盘容量告警
-- 数据库定期备份与恢复演练
-- `MODEL_ENCRYPTION_KEY`、SMTP 密钥和数据库密码使用密钥管理系统注入
-
-### 9.2 构建前端
-
-```powershell
-cd frontend
-npm run typecheck
-npm run build
-```
-
-构建产物位于 `frontend/dist`。生产 Web 服务器应将 SPA fallback 指向 `dist/index.html`，并将 `/api` 反向代理到后端 `8080`。本地开发端口仍然固定为 `5173`，生产静态站点的访问端口由部署网关决定。
-
-## 11. 核心模块
-
-### 认证与账户
-
-- 邮箱注册、登录和会话校验
-- 现有随机 9 位用户 ID
-- 个人资料、头像、学习档案、偏好和数据导出
-- 账户安全、邮箱验证和会话管理
-
-### AI 模型与对话
-
-- 用户级 AI 服务商和模型配置
-- AES-GCM 加密保存服务商密钥
-- OpenAI Compatible、Responses 等客户端适配
-- 多轮聊天、消息分支、停止生成和 SSE
-- 模型可用性与资源归属校验
-
-### 学习笔记
-
-- Markdown 笔记持久化
-- 分页、搜索、来源筛选、最近编辑、收藏和置顶
-- 文件夹树、标签关联、回收站和恢复
-- 版本号乐观锁和历史版本快照
-- Markdown/TXT 导出
-- 复用现有模型服务的 AI 笔记助手 SSE
-
-### 定时任务
-
-- `once`、`interval`、`daily`、`weekly`、`monthly`、`cron`
-- 数据库持久化调度和到期轮询
-- 执行记录、失败状态、延迟重试和站内通知
-- 普通提醒和 AI 自动化任务
-
-### QQ Bot
-
-- OneBot 11 连接配置、Webhook、消息去重和运行日志
-- 机器人资源按用户隔离
-- OneBot 地址白名单与 SSRF 防护
-- QQ 官方机器人适配器未配置时返回明确不可用状态
-
-### 城市定位与天气
-
-- 仅用户主动点击“使用定位”时调用浏览器 `navigator.geolocation.getCurrentPosition()`，不在页面加载时申请权限
-- 检查 Geolocation 支持、安全上下文（HTTPS 或 localhost）和权限状态，定位参数为普通精度、12 秒超时、5 分钟最大缓存
-- 经纬度只发送给后端用于即时逆地理编码；后端只持久化城市级信息，不在日志中记录精确坐标
-- 支持手动输入城市、账户登录后恢复城市、退出清理本地状态，以及刷新页面后的服务端同步
-- `POST /api/location/reverse-geocode`：只解析并返回城市信息
-- `POST /api/location/reverse-geocode/save`：解析并保存当前账户城市
-- `POST /api/location/manual`：保存手动输入的城市
-- `GET /api/location/current`：读取当前账户城市
-- `GET /api/location/amap-key`：只返回个人与系统配置状态；`PUT` 提交 `key` 保存或替换个人 Key，`DELETE` 移除个人 Key
-- `GET /api/weather/current?unit=celsius|fahrenheit`：按当前账户已保存城市查询 Open-Meteo 实时天气、当日最高/最低温度和更新时间
-
-天气数据在服务端按城市和温度单位缓存，前端学习工作台与 AI 对话欢迎区共享同一全局天气状态，城市保存或定位成功后立即刷新。第三方失败时显示“天气暂不可用”，不会返回或展示伪造天气。
-
-## 12. API 规范
-
-接口统一使用 `/api` 前缀和 Bearer Token：
-
-```http
-Authorization: Bearer <access-token>
-Accept: application/json
-```
-
-成功响应：
-
-```json
-{
-  "success": true,
-  "data": {}
-}
-```
-
-失败响应：
-
-```json
-{
-  "success": false,
-  "code": "NOTE_VERSION_CONFLICT",
-  "message": "笔记已有更新，请重新加载"
-}
-```
-
-主要文档：
-
-- [AI 与聊天 API](backend/docs/ai-chat-api.md)
-- [个人知识库：部署、接口、索引与真实 RAG 验收](backend/docs/knowledge-api.md)
-- [个人中心 API](backend/docs/profile-api.md)
-- [定时任务 API](backend/docs/scheduled-tasks-api.md)
-- [学习笔记 API](backend/docs/notes-api.md)
-- [消息中心说明](frontend/docs/notification-center.md)
-
-## 13. 测试与质量门禁
-
-前端：
-
-```powershell
-cd frontend
-npm run typecheck
-npm run build
-node --test tests/ai-api.test.mjs tests/chat-contracts.test.mjs tests/notifications.test.mjs tests/typography.test.mjs
-```
-
-后端：
-
-```powershell
-cd backend
-mvn test
-mvn package
-```
-
-MySQL 迁移测试需要显式设置 `STUDYFLOW_MYSQL_TEST_URL`、`STUDYFLOW_MYSQL_TEST_USERNAME` 和 `STUDYFLOW_MYSQL_TEST_PASSWORD`，测试会创建并清理独立的随机数据库：
-
-```powershell
-$env:STUDYFLOW_MYSQL_TEST_URL="jdbc:mysql://127.0.0.1:3306"
-$env:STUDYFLOW_MYSQL_TEST_USERNAME="root"
-$env:STUDYFLOW_MYSQL_TEST_PASSWORD="replace-with-a-secret"
-mvn "-Dtest=MySqlMigrationTest" test
-```
-
-受限开发环境如果无法下载 Maven 父 POM 或连接 MySQL，Maven 运行结果不能代表业务源码本身失败。此时至少执行 Java 源码编译、前端 `typecheck` 和 `build`，并在可访问 MySQL 的 CI 或部署环境执行 Flyway 集成测试。
-
-## 14. 安全基线
-
-- 所有业务查询从当前认证会话获取用户 ID。
-- 笔记、文件夹、标签、版本、模型和任务执行前均校验用户归属。
-- Markdown 由前端安全渲染，服务端不执行用户正文中的代码或命令。
-- AI Prompt、模型配置和任务参数有长度与资源限制。
-- API Key、机器人 Token 和密码不写入日志或前端存储。
-- QQ Bot URL 受到白名单和 SSRF 策略保护。
-- 任务、笔记、导出和头像文件路径不使用未经校验的用户输入直接拼接。
-- 生产环境必须启用 HTTPS，并通过反向代理配置安全响应头。
-
-## 15. 当前限制
-
-- 后端 Maven 完整测试依赖本地 Maven 缓存和可访问的 MySQL 环境。
-- QQ 官方机器人适配器、QQ 身份绑定、知识库索引同步和部分 OCR/PDF/DOCX 流程仍依赖对应模块或外部凭证。
-- 定时任务调度当前是单体应用内的数据库轮询模型，未引入 Quartz 集群和分布式锁服务。
-- AI 笔记助手的生成结果需要用户主动插入、替换或保存，不会自动覆盖原始笔记。
-
-## 16. Git 协作与开发约定
-
-每个人每次改动都必须遵循五步流程。先同步主线，再建立功能分支，完成小步提交，推送远端，最后通过 Pull Request 合并。
-
-### 16.1 日常五步流程
-
-```powershell
-# 1. 同步最新主线
-git switch main
-git pull --ff-only origin main
-
-# 2. 建立独立功能分支
-git switch -c feature/<功能名>
-
-# 3. 检查差异并提交
-git status
-git diff
-git add .
-git commit -m "feat(notes): add note persistence API"
-
-# 4. 首次推送使用 -u
-git push -u origin feature/<功能名>
-
-# 5. 在网页创建 Pull Request
-# base: main
-# compare: feature/<功能名>
-```
-
-### 16.2 分支规则
-
-| 类型 | 命名 | 示例 |
-| --- | --- | --- |
-| 新功能 | `feature/<功能名>` | `feature/note-versioning` |
-| 缺陷修复 | `fix/<问题名>` | `fix/profile-null-field` |
-| 重构 | `refactor/<模块名>` | `refactor/notes-service` |
-| 文档 | `docs/<主题>` | `docs/deployment-guide` |
-| 发布准备 | `release/<版本>` | `release/1.2.0` |
-
-禁止直接在 `main` 上开发和提交。一个分支只解决一个主题，跨模块需求应拆成可以独立评审的提交。
-
-### 16.3 提交信息规范
-
-采用 Conventional Commits：
-
-```text
-<type>(<scope>): <imperative summary>
-```
-
-推荐类型包括 `feat`、`fix`、`refactor`、`perf`、`test`、`docs`、`build` 和 `chore`。
-
-```text
-feat(notes): add optimistic-lock note update
-fix(tasks): restore scheduler bean startup
-docs(readme): document production deployment
-test(notes): cover trash restore and ownership isolation
-```
-
-提交标题使用英文、祈使语气和小写 scope，单行不超过 72 个字符。提交正文说明变更原因、兼容性影响和验证命令。禁止使用 `update`、`修改一下`、`临时提交` 等无法表达意图的标题。
-
-### 16.4 Pull Request 规则
-
-Pull Request 必须包含变更背景、影响模块、数据库迁移、API 变化、测试结果、未验证依赖和前端截图。合并前必须同步最新 `main`，通过维护者评审，完成后端编译测试、Flyway 检查、前端 `typecheck` 和 `build`，并确认没有密码、API Key、JWT、头像、导出文件或本地环境配置。
-
-推荐使用网页 Pull requests → New pull request，选择 `base: main` 和当前功能分支，创建后由队友评审并执行 Merge pull request。禁止直接向 `main` 推送，禁止使用强制 push 覆盖他人分支，禁止绕过保护分支检查。
-
-### 16.5 后端开发硬性约束
-
-- 新模块必须实现 `Controller → Service → ServiceImpl → Mapper(MyBatis-Plus)` 调用链。
-- Controller 不直接访问数据库，不返回 Entity，不管理事务。
-- Service 接口定义业务能力，ServiceImpl 承担事务、权限、幂等和跨模块调用。
-- Mapper 继承 `BaseMapper<Entity>`，普通查询优先使用 Lambda Wrapper 和分页接口。
-- DTO、VO、Entity 分离，转换逻辑放在 Converter 或 Service 层。
-- 用户资源归属必须在 ServiceImpl 中校验，禁止信任前端 `user_id`。
-- 新数据库结构必须通过新的 Flyway 版本迁移，不修改已执行迁移。
-- AI、文件、外部 Bot 请求不得持有长事务，不在日志中输出敏感内容。
-
-当前仓库的历史 JDBC 模块保持兼容。新功能和改造功能不能继续扩散 JDBC 直连模式，应按上述 MyBatis-Plus 三层企业标准逐步收敛。
-
-本次定位与天气实现遵循以下调用链：
-
-```text
-LocationController -> LocationService -> LocationServiceImpl -> UserProfileService -> UserLocationPreferenceMapper(BaseMapper)
-                                      -> GeocodingClient -> AMap / Mapbox HTTP API
-WeatherController  -> WeatherService  -> WeatherServiceImpl  -> OpenMeteoClient -> Open-Meteo HTTP API
-                                      -> LocationService（读取当前账户城市）
-```
-
-Controller 使用 `CurrentUser` 验证 Bearer 会话，接收并校验请求，返回统一响应。ServiceImpl 校验城市并调用 UserProfileService 在短事务内更新用户偏好；第三方地图请求不占用数据库事务。Client 负责超时、限流、缓存和结果解析。`V10`、`V11` 只扩展既有用户偏好表，不新建用户表。
-
-### 16.6 通用开发约定
-
-- 新接口优先复用 `ApiResponse`、`ApiException` 和 `CurrentUser`。
-- 前端 API 模式优先于 Mock，Mock 仅用于明确的独立界面演示。
-- 前端开发服务器固定为 `http://localhost:5173`，禁止自动切换到其他端口。
-- 提交前运行 `git diff --check`，避免提交空白错误和冲突标记。
+项目目前未包含项目级开源许可证，授权方式需由项目负责人确认。仓库公开不代表已授予复制、修改或再分发等开源许可。第三方字体、图标及依赖仍受各自许可证约束，相关声明已保留。

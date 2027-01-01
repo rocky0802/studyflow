@@ -4,7 +4,7 @@
 
 ## 来源与实现
 
-只读源目录 `F:\学习\全国大学生软件创新大赛\studyflow-feature-ocr\studyflow-feature-ocr`，目标为 `F:\学习\全国大学生软件创新大赛\studyflow`。路径均相对各自根；`P` = `ocr-service`，`F` = `frontend/src/modules/ocr`，`J` = `backend/src/main/java/com/studyflow/ocr`，`D` = `backend/src/main/resources/db/migration`。
+路径均相对各自仓库根目录；`P` 在只读团队源项目指 `ocr-service`，在主项目指 `services/ocr-service`，`F` = `frontend/src/modules/ocr`，`J` = `backend/src/main/java/com/studyflow/ocr`，`D` = `backend/src/main/resources/db/migration`。
 
 |原功能|原路径|目标路径|迁移结论|证据|
 |---|---|---|---|---|
@@ -22,7 +22,7 @@
 
 ## 实测分层
 
-`frontend/tests/ocr-browser.mjs` 指定本机 Java、`OCR_PYTHON` 指向 `ocr-service/.venv/Scripts/python.exe`。脚本自启隔离 Chrome、Vite、可执行 JAR、内存 H2、回环模型替身、真实 Python/ONNX。运行 `/health` 自检后执行 `/recognize`。位图由 Canvas 真实编码，不是用户手稿或摄像头实拍。`test_handwriting` 的候选投票为受控单测，不作为识别准确率。
+`frontend/tests/ocr-browser.mjs` 指定本机 Java、`OCR_PYTHON` 指向 `services/ocr-service/.venv/Scripts/python.exe`。脚本自启隔离 Chrome、Vite、可执行 JAR、内存 H2、回环模型替身、真实 Python/ONNX。运行 `/health` 自检后执行 `/recognize`。位图由 Canvas 真实编码，不是用户手稿或摄像头实拍。`test_handwriting` 的候选投票为受控单测，不作为识别准确率。
 
 |输入和动作|实际输出或断言|判定|
 |---|---|---|

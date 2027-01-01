@@ -64,7 +64,7 @@ backend/src/main/resources/schema.sql
 backend/database.sql
 backend/.env.example
 backend/.gitignore
-backend/README.md
+README.md（原后端启动说明已整合）
 frontend/.env.example
 frontend/src/env.d.ts
 frontend/src/shared/api/client.ts

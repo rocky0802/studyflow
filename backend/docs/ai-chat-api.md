@@ -52,7 +52,7 @@ Vite 保留 `/api` 前缀。前端 Base URL 默认 `/api`，Controller 也包含
 
 `providerType` 是品牌/预设标识。`endpointType` 只作为新建对话模型时的默认协议。V15 保存原 CHAT 配置的协议快照，改供应商默认值不改写已有模型。`defaultHeaders` 只允许非敏感的 `OpenAI-Organization`、`OpenAI-Project` 和 `X-Client-Name`。模型和测试共用原有加密密钥，不对图片下载转发 Authorization 或自定义头。
 
-管理员用 `AI_ALLOWED_ORIGINS` 配置允许的精确来源，逗号分隔，不带路径或结尾 `/`。设置会替换 application.yml 的默认列表，部署前请加入所有现用来源。内网 New API 的来源是 `http://192.168.1.211:3000`，供应商 Base URL 可填 `http://192.168.1.211:3000/v1`。内网 HTTP 只接受明确允许的私网或回环 IP；公网上游使用 HTTPS。`AI_IMAGE_DOWNLOAD_ORIGINS` 为独立的文件来源列表，默认空，返回 URL 时必须加入实际的可信文件来源。禁止重定向。生产环境还应限制网络出口。
+管理员用 `AI_ALLOWED_ORIGINS` 配置允许的精确来源，逗号分隔，不带路径或结尾 `/`。设置会替换 application.yml 的默认列表，部署前请加入所有现用来源。例如供应商 Base URL 为 `https://models.example.org/v1` 时，填写 `https://models.example.org`。内网 HTTP 只接受明确允许的私网或回环 IP；公网上游使用 HTTPS。`AI_IMAGE_DOWNLOAD_ORIGINS` 为独立的文件来源列表，默认空，返回 URL 时必须加入实际的可信文件来源。禁止重定向。生产环境还应限制网络出口。
 
 响应包含 `id/name/providerType/baseUrl/endpointType/enabled/timeoutMs/apiKeyConfigured/maskedApiKey/createdAt/updatedAt`，不包含明文或密文密钥。脱敏固定为八个圆点，不泄露密钥后缀。密钥使用 JCA AES-256-GCM、随机 12 字节 nonce、128 位认证标签，AAD 绑定用户与服务商。`MODEL_ENCRYPTION_KEY` 必须为 Base64 编码的 32 字节；未配置时可管理无密钥的本地服务，但不能保存/解密密钥。轮换主密钥需在旧密钥仍可用时迁移重加密，当前不提供自动轮换 API。
 

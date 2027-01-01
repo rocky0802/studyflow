@@ -1,5 +1,7 @@
 # StudyFlow 发布检查表
 
+> 本文为 2026-12-31 的历史验收记录，不代表后续整理状态。目录及部署文档整理的最新检查见 [发布整理报告](RELEASE-PREPARATION.md)；未在新报告复测的历史限制仍需独立验收。
+
 2026-12-31，`feature/ocr-integration`，当前工作区，**发布门槛未通过**。依据：[全项目 110 个场景](FULL-TEST-REPORT.md)、[缺陷和复测](BUG-REPORT.md)、[OCR 复验](OCR-INTEGRATION-REPORT.md)。状态与总报告的唯一编号对应，不另计数。
 
 ## 15 项答复
@@ -32,7 +34,7 @@
 |G-02 提交范围|FAIL|`git status --short --untracked-files=all` 显示 43 份迁移脚本 V7 至 V49 尚未跟踪，另有多个业务目录。只提交 tracked diff 会漏源码。`docs/testing/evidence` 23 张图片需隐私审阅；`deploy` 的两份历史提醒 SQL 不属本轮。已有 `frontend/.font-staging/*.tgz` 和其他二进制须核对来源、必要性和授权；不能整体 add。|
 |G-03 依赖及人工复核|NOT TESTED|无本轮新增依赖，沿用 pom、package-lock、requirements。缺离线依赖安全报告、干净安装和完整历史/截图复核。若发现真实泄露，先撤销或轮换、复核日志和使用范围，再按团队审批处理历史，不在报告里写出原值。|
 |DB-02 迁移|BLOCKED|仅为专用临时测试实例提供 `STUDYFLOW_MYSQL_TEST_URL`；该测试会创建和移除独立测试库，不得指向业务库。需验证新库、旧 ID/外键、偏好、计划/区间及设备会话，核对迁移前后行数、时区并验证备份恢复。|
-|G-04 启动材料|BLOCKED|README 已注明时区、JDK 和 OCR 文档；前后端 `.env.example`、`deploy/qdrant.env.example`、`deploy/compose.qdrant.yml`、`ocr-service/Dockerfile` 已核对，未启动容器。不改安全白名单。组合文件是 Qdrant 配置，不等于一键部署整站。|
+|G-04 启动材料|BLOCKED|该轮仅核对前后端 `.env.example`、`deploy/qdrant.env.example`、`deploy/compose.qdrant.yml`、`services/ocr-service/Dockerfile`（按现路径列出），未启动容器。该轮的组合文件仅部署 Qdrant。|
 |X-06 真实外部依赖|BLOCKED|先给专用低额度渠道、真 Qdrant、测试机器人和测试邮箱，限定成本和允许的收件方；用获准样本及真机重放四条链。未向真实外部联系人发送消息。|
 
 ## 本轮文件
