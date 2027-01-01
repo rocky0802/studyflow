@@ -250,6 +250,8 @@ studyflow/
   <tr>
     <td align="center"><a href="https://github.com/rocky0802"><img src="https://github.com/rocky0802.png?size=80" width="64" alt="rocky0802" /><br />rocky0802</a></td>
     <td align="center"><a href="https://github.com/cc20040820"><img src="https://github.com/cc20040820.png?size=80" width="64" alt="cc20040820" /><br />cc20040820</a></td>
+    <td align="center"><a href="https://github.com/ljq-1368"><img src="https://github.com/ljq-1368.png?size=80" width="64" alt="ljq-1368" /><br />ljq-1368</a></td>
+    <td align="center"><a href="https://github.com/xxl-111"><img src="https://github.com/xxl-111.png?size=80" width="64" alt="xxl-111" /><br />Xiong</a></td>
   </tr>
 </table>
 
